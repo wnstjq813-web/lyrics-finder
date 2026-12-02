@@ -243,10 +243,20 @@
   .review { margin-top: 16px; }
   .rv-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 10px; }
   .rv-top-btns { display: flex; gap: 8px; }
-  .review .overall { font-size: .88rem; }
+  .review { background: var(--card); border-radius: 12px; padding: 8px 12px 10px; }
+  .review .rv-top { margin-bottom: 6px; }
+  .rv-toggle { border: 0; background: none; padding: 4px 2px; cursor: pointer; font: inherit; font-size: .86rem; color: var(--text); display: inline-flex; align-items: center; gap: 4px; }
+  .rv-toggle #rv-count { color: var(--muted); font-size: .8rem; }
+  .rv-toggle .chev { display: inline-block; transition: transform .15s; color: var(--muted); }
+  .review.collapsed .chev { transform: rotate(-90deg); }
+  .review.collapsed .rv-top { margin-bottom: 0; }
+  .review.collapsed .overall, .review.collapsed .review-list { display: none; }
+  .review .overall { font-size: .82rem; color: var(--muted); margin: 0 2px 8px; }
+  .rv.done .rv-reason, .rv.done .rv-opts { display: none; }   /* 처리한 제안은 한 줄로 */
+  .review .rv-top .btn { padding: 6px 12px; font-size: .8rem; }
   .review-list { grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); }
   .review-list { display: grid; gap: 10px; }
-  .rv { background: #fff; border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; box-shadow: 0 1px 4px rgba(0,0,0,.04); }
+  .rv { background: #fff; border: 1px solid var(--line); border-radius: 10px; padding: 9px 12px; }
   .rv.done { opacity: .5; }
   .rv-head { display: flex; gap: 8px; align-items: baseline; cursor: pointer; }
   .rv-head .no { font-size: .74rem; font-weight: 800; color: var(--accent); flex: none; }
@@ -1233,13 +1243,15 @@
       box.innerHTML = `<div class="state"><b>크게 어색한 곳은 찾지 못했어요.</b>${r.overall ? '<br>' + esc(r.overall) : ''}</div>`;
       return;
     }
+    box.classList.remove('collapsed');
     box.innerHTML = `<div class="rv-top">
-        <div class="overall">${r.overall ? '💬 ' + esc(r.overall) : `제안 ${r.suggestions.length}개`}</div>
+        <button type="button" class="rv-toggle" id="rv-toggle" aria-expanded="true"><span class="chev">▾</span> <b>Claude 제안</b> <span id="rv-count"></span></button>
         <div class="rv-top-btns">
           <button class="btn" type="button" id="rv-undo" hidden>되돌리기</button>
           <button class="btn primary" type="button" id="rv-all">모두 적용</button>
         </div>
       </div>
+      ${r.overall ? `<div class="overall">💬 ${esc(r.overall)}</div>` : ''}
       <div class="review-list">${r.suggestions.map((s, k) => `
         <div class="rv" data-k="${k}">
           <div class="rv-head" data-go="${s.line - 1}"><span class="no">${visibleNo(s.line - 1)}번째 줄</span><span class="find jp">${esc(s.find)}</span></div>
@@ -1248,6 +1260,17 @@
             <button type="button" class="skip" data-skip="${k}">무시</button></div>
         </div>`).join('')}</div>`;
     const flash = (i) => { const row = $('#row-' + i); if (!row) return; row.classList.add('hl'); setTimeout(() => row.classList.remove('hl'), 1400); };
+    // 접기·펼치기: 다 처리하면 저절로 접힘
+    const setOpen = (open) => { box.classList.toggle('collapsed', !open); $('#rv-toggle').setAttribute('aria-expanded', String(open)); };
+    $('#rv-toggle').addEventListener('click', () => setOpen(box.classList.contains('collapsed')));
+    const refreshTop = () => {
+      const left = box.querySelectorAll('.rv:not(.done)').length;
+      $('#rv-count').textContent = left ? `${r.suggestions.length}개 중 ${left}개 남음` : `${r.suggestions.length}개 모두 처리함`;
+      $('#rv-all').hidden = !left;
+      if (!left) setOpen(false);
+    };
+    new MutationObserver(refreshTop).observe(box.querySelector('.review-list'), { subtree: true, attributes: true, attributeFilter: ['class'] });
+    refreshTop();
     box.querySelectorAll('[data-go]').forEach((h) => h.addEventListener('click', () => {
       const i = +h.dataset.go; $('#row-' + i)?.scrollIntoView({ behavior: 'smooth', block: 'center' }); flash(i);
     }));
@@ -1288,6 +1311,7 @@
       saveNotes(); renderStudyKeepNotes();
       box.querySelectorAll('.rv').forEach((c) => c.classList.remove('done'));
       $('#rv-undo').hidden = true; $('#rv-all').hidden = false;
+      setOpen(true);
       toast('적용 전으로 되돌렸어요');
     });
   }
