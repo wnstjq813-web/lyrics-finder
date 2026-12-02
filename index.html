@@ -276,6 +276,9 @@
   .sheet small { color: var(--muted); font-size: .76rem; }
   .kst { font-weight: 600; font-size: .76rem; color: var(--muted); }
   .kst.ok { color: #1a8f3c; }
+  .sheet label.k-acct { display: flex; align-items: flex-start; gap: 8px; margin-top: 14px; padding: 10px 12px; border-radius: 10px; background: var(--accent-soft); font-weight: 600; cursor: pointer; }
+  .sheet label.k-acct input { margin: 3px 0 0; padding: 0; width: auto; flex: none; accent-color: var(--accent); }
+  .sheet label.k-acct small { display: block; font-weight: 400; margin-top: 2px; }
   .acct-box { display: grid; gap: 8px; }
   .btn.login { width: 100%; justify-content: center; padding: 11px; font-size: .9rem; display: flex; gap: 8px; align-items: center; }
   .btn.login.google { background: #fff; border: 1px solid var(--line); color: #1f1f1f; }
@@ -466,6 +469,7 @@
       <input type="password" id="k-claude" autocomplete="off" placeholder="sk-ant-…">
     </label>
     <small>「어색한 곳 찾기」에 써요. 누를 때마다 Claude API 사용료가 조금 나가요.</small>
+    <label class="k-acct" id="k-acct-row" hidden><input type="checkbox" id="k-acct"><span>내 계정에도 저장<small>다른 기기에서 로그인하면 키가 자동으로 채워져요. 끄면 계정에 저장된 키를 지워요.</small></span></label>
     <div class="sheet-actions">
       <button class="btn" type="button" id="k-cancel">닫기</button>
       <button class="btn primary" type="button" id="k-save">저장</button>
@@ -477,7 +481,7 @@
   <div class="sheet">
     <h2>계정</h2>
     <div id="acct-out" class="acct-box">
-      <p class="sheet-desc">로그인하면 즐겨찾기·최근 검색·내 번역이 계정에 저장돼서 다른 기기에서도 이어서 쓸 수 있어요. API 키는 계정에 저장하지 않아요.</p>
+      <p class="sheet-desc">로그인하면 즐겨찾기·최근 검색·내 번역, 그리고 원하면 API 키도 계정에 저장돼서 다른 기기에서 이어서 쓸 수 있어요.</p>
       <button class="btn login google" type="button" data-login="google"><b>G</b> Google로 계속하기</button>
       <small>로그인하면 <a href="privacy.html" target="_blank" rel="noopener">개인정보처리방침</a>에 동의하는 것으로 봐요.</small>
     </div>
@@ -1093,8 +1097,8 @@
   const WEB_KEYS = 'lyrics-keys';
   let keyStatus = { deepl: false, claude: false };
   if (WEB) {
-    $('#k-desc').innerHTML = '키는 <b>이 브라우저에만</b> 저장되고, DeepL·Anthropic에 요청할 때만 쓰여요. 공용 PC에서는 다 쓴 뒤 키를 지워 주세요. 바꿀 때만 새 키를 넣으세요.';
-    document.querySelectorAll('[data-keyplace]').forEach((e) => (e.textContent = '두 API 키는 각자의 브라우저에만 저장돼요.'));
+    $('#k-desc').innerHTML = '키는 이 브라우저에 저장되고, 로그인했다면 아래에서 고르면 내 계정에도 저장돼요. DeepL·Anthropic에 요청할 때만 쓰여요. 바꿀 때만 새 키를 넣으세요.';
+    document.querySelectorAll('[data-keyplace]').forEach((e) => (e.textContent = '두 API 키는 각자의 브라우저(원하면 본인 계정)에만 저장돼요.'));
   }
   const webKeys = () => { try { return JSON.parse(localStorage.getItem(WEB_KEYS)) || {}; } catch { return {}; } };
   let corePromise, sdkPromise;
@@ -1535,6 +1539,8 @@
     const st = (el, ok) => { el.textContent = ok ? '· 저장됨' : '· 없음'; el.classList.toggle('ok', ok); };
     st($('#k-deepl-st'), keyStatus.deepl); st($('#k-claude-st'), keyStatus.claude);
     $('#k-deepl').value = ''; $('#k-claude').value = '';
+    $('#k-acct-row').hidden = !(sb && user);
+    $('#k-acct').checked = keysToAcct();
     $('#keys-modal').hidden = false;
   }
   document.querySelectorAll('[data-open-keys]').forEach((b) => b.addEventListener('click', openKeys));
@@ -1545,7 +1551,8 @@
       const s = await api('/api/keys', { deepl: $('#k-deepl').value, anthropic: $('#k-claude').value });
       keyStatus = { deepl: s.deepl, claude: s.claude };
       updateKeyUI();
-      $('#keys-modal').hidden = true; toast('키를 저장했어요');
+      $('#keys-modal').hidden = true;
+      toast(await saveKeysToAcct());
       if (notes && keyStatus.deepl && notes.mt.every((m) => !m)) runMT(false);
     } catch (err) { toast(err.message); }
   });
@@ -1806,7 +1813,7 @@
 
   /* =====================================================
      로그인 (Supabase: Google) & 기기 간 동기화
-     - 저장: 즐겨찾기, 최근 검색, 곡별 "내 번역" 초안 (가사 원문과 API 키는 저장 안 함)
+     - 저장: 즐겨찾기, 최근 검색, 곡별 "내 번역" 초안, (본인이 켠 경우) API 키 — 가사 원문은 저장 안 함
      ===================================================== */
   const SUPABASE_URL = 'https://qymlkqdloglpddeyurhc.supabase.co';
   const SUPABASE_ANON_KEY = 'sb_publishable_TO5ZOJ2m7bwWYwfF4StN9g_ndt7C4e3';   // 공개용 키 — RLS로 보호돼서 페이지에 넣어도 됨
@@ -1881,11 +1888,42 @@
         const { error: e4 } = await sb.from('notes').upsert(ups.slice(i, i + 50));
         if (e4) throw e4;
       }
+      await syncKeys().catch(() => {});   // 키 동기화가 안 돼도 나머지는 그대로
       lsSet(SYNC_FLAG, user.id);
       if (notes && result?.status === 'found') pullNote();
       setSyncMsg('동기화됨 ✓');
     } catch {
       setSyncMsg('동기화하지 못했어요. 잠시 뒤 페이지를 다시 열어 주세요.', true);
+    }
+  }
+  // API 키: 본인이 「내 계정에도 저장」을 켠 경우만 (기본은 켬)
+  const KEYS_ACCT = 'lyrics-keys-acct';
+  function keysToAcct() { return lsGet(KEYS_ACCT) !== 'off'; }
+  async function saveKeysToAcct() {
+    if (!(sb && user) || $('#k-acct-row').hidden) return '키를 저장했어요';
+    const on = $('#k-acct').checked;
+    lsSet(KEYS_ACCT, on ? 'on' : 'off');
+    const k = webKeys();
+    const { error } = on
+      ? await sb.from('user_keys').upsert({ user_id: user.id, deepl: k.deepl || null, anthropic: k.anthropic || null, updated_at: new Date().toISOString() })
+      : await sb.from('user_keys').delete().eq('user_id', user.id);
+    if (error) return '이 브라우저에는 저장했지만 계정에는 저장하지 못했어요';
+    return on ? '키를 저장했어요 · 내 계정에도 저장됨' : '키를 이 브라우저에만 저장했어요 (계정의 키는 지움)';
+  }
+  // 로그인할 때: 계정에 키가 있으면 이 브라우저에 채우고, 없으면 이 브라우저 키를 올림
+  async function syncKeys() {
+    if (!keysToAcct()) return;
+    const { data: row, error } = await sb.from('user_keys').select('deepl, anthropic').maybeSingle();
+    if (error) throw error;
+    const k = webKeys();
+    if (row && (row.deepl || row.anthropic)) {
+      if (row.deepl) k.deepl = row.deepl;
+      if (row.anthropic) k.anthropic = row.anthropic;
+      lsSet(WEB_KEYS, JSON.stringify(k));
+      refreshKeyStatus();
+    } else if (k.deepl || k.anthropic) {
+      const { error: e2 } = await sb.from('user_keys').upsert({ user_id: user.id, deepl: k.deepl || null, anthropic: k.anthropic || null, updated_at: new Date().toISOString() });
+      if (e2) throw e2;
     }
   }
   let udT;
@@ -1934,18 +1972,18 @@
   }));
   function clearLocalData() {
     for (const k of Object.keys(localStorage)) if (k.startsWith('lyrics-notes:')) lsDel(k);
-    lsDel(FAV_KEY); lsDel(HISTORY_KEY);
-    drawFavs(); drawHistory();
+    lsDel(FAV_KEY); lsDel(HISTORY_KEY); lsDel(WEB_KEYS);
+    drawFavs(); drawHistory(); refreshKeyStatus();
   }
   $('#acct-logout').addEventListener('click', async () => {
-    const wipe = confirm('이 브라우저에 남은 즐겨찾기·최근 검색·내 번역도 지울까요?\n(계정에는 그대로 남아요. 공용 PC라면 「확인」)');
+    const wipe = confirm('이 브라우저에 남은 즐겨찾기·최근 검색·내 번역·API 키도 지울까요?\n(계정에는 그대로 남아요. 공용 PC라면 「확인」)');
     await sb.auth.signOut().catch(() => {});
     lsDel(SYNC_FLAG); user = null; drawAccount();
     if (wipe) clearLocalData();
     $('#acct-modal').hidden = true; toast('로그아웃했어요');
   });
   $('#acct-delete').addEventListener('click', async () => {
-    if (!confirm('계정과 계정에 저장된 즐겨찾기·최근 검색·내 번역을 모두 지울까요?\n되돌릴 수 없어요.')) return;
+    if (!confirm('계정과 계정에 저장된 즐겨찾기·최근 검색·내 번역·API 키를 모두 지울까요?\n되돌릴 수 없어요.')) return;
     const { error } = await sb.rpc('delete_my_account');
     if (error) { toast('계정을 지우지 못했어요'); return; }
     await sb.auth.signOut().catch(() => {});

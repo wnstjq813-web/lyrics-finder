@@ -47,3 +47,21 @@ as $$
 $$;
 revoke all on function public.delete_my_account() from public, anon;
 grant execute on function public.delete_my_account() to authenticated;
+
+-- ---------------------------------------------------------------
+-- API 키 (본인이 「계정에도 저장」을 켠 경우만). 본인만 읽고 쓸 수 있음.
+-- 다른 데이터와 따로 두어서, 키가 필요할 때만 읽음.
+create table if not exists public.user_keys (
+  user_id    uuid primary key default auth.uid() references auth.users (id) on delete cascade,
+  deepl      text check (char_length(deepl) <= 200),
+  anthropic  text check (char_length(anthropic) <= 300),
+  updated_at timestamptz not null default now()
+);
+alter table public.user_keys enable row level security;
+drop policy if exists "own user_keys" on public.user_keys;
+create policy "own user_keys" on public.user_keys
+  for all to authenticated
+  using ((select auth.uid()) = user_id)
+  with check ((select auth.uid()) = user_id);
+revoke all on public.user_keys from anon;
+grant select, insert, update, delete on public.user_keys to authenticated;
