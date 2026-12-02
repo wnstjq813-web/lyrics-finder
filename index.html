@@ -217,12 +217,16 @@
   .study .row.now { background: var(--accent-soft); }
   .study .row.now .orig { color: var(--accent); }
   .study.syncing .orig { cursor: pointer; }
-  .syncbar { margin-top: 10px; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: .8rem; color: var(--muted); }
-  .syncbar .btn { padding: 6px 14px; font-size: .82rem; }
-  .sy-time { font-variant-numeric: tabular-nums; font-weight: 700; color: var(--text); min-width: 42px; text-align: center; }
-  .sy-adj { border: 1px solid var(--line); background: #fff; border-radius: 99px; padding: 5px 10px; cursor: pointer; font-size: .78rem; font-weight: 600; }
-  .sy-adj:hover { border-color: var(--accent); color: var(--accent); }
-  .sy-hint { flex-basis: 100%; font-size: .74rem; }
+  .subbar { margin-top: 12px; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; font-size: .8rem; color: var(--muted); }
+  .subbar .chip { border: 1px solid var(--line); background: #fff; border-radius: 99px; padding: 4px 12px; cursor: pointer; font-size: .8rem; font-weight: 700; color: var(--muted); }
+  .subbar .chip[aria-pressed="true"] { background: var(--accent-soft); border-color: transparent; color: var(--accent); }
+  .sub-tip { flex: 1 1 200px; min-width: 0; font-size: .76rem; }
+  .copy-group { display: inline-flex; align-items: center; gap: 2px; margin-left: auto; }
+  .copy-group button { border: 0; background: none; color: var(--text); font-weight: 600; font-size: .8rem; padding: 4px 8px; border-radius: 6px; cursor: pointer; }
+  .copy-group button:hover { background: var(--accent-soft); color: var(--accent); }
+  .study .orig .yomi { display: block; font-size: .74rem; font-weight: 500; color: var(--muted); line-height: 1.35; padding-bottom: 5px; user-select: none; -webkit-user-select: none; }
+  .study.no-yomi .yomi { display: none; }
+  .study .row.now .yomi { color: var(--accent); }
   .study .gap { height: 16px; }
   .study .orig { font-size: 1.02rem; font-weight: 600; line-height: 1.75; user-select: text; white-space: pre-wrap; }
   .draft {
@@ -294,6 +298,12 @@
   .player .meta b { font-size: .88rem; }
   .player .meta span { font-size: .78rem; color: var(--muted); }
   .player button { border: 0; cursor: pointer; border-radius: 99px; padding: 8px 14px; font-weight: 700; font-size: .8rem; background: var(--accent); color: #fff; flex: none; }
+  .player .p-info { display: flex; align-items: center; gap: 12px; flex: 1; min-width: 0; background: none; color: inherit; padding: 0; border-radius: 8px; text-align: left; font: inherit; }
+  .player .p-sync { display: flex; align-items: center; gap: 2px; flex: none; }
+  .player .p-ic { background: transparent; color: var(--text); padding: 7px 8px; font-size: .74rem; font-variant-numeric: tabular-nums; }
+  .player .p-ic:hover { background: rgba(0,0,0,.06); }
+  .player .p-play { width: 40px; height: 40px; padding: 0; border-radius: 50%; font-size: .9rem; display: grid; place-items: center; margin: 0 2px; }
+  .player .sy-time { min-width: 38px; text-align: right; font-size: .76rem; color: var(--muted); font-variant-numeric: tabular-nums; }
 
   .drop { position: fixed; inset: 0; z-index: 50; display: grid; place-items: center; background: rgba(255,255,255,.75); backdrop-filter: blur(6px); color: var(--accent); font-size: 1.3rem; font-weight: 800; }
   .drop div { border: 2px dashed var(--accent); border-radius: 18px; padding: 40px 56px; background: #fff; }
@@ -314,6 +324,8 @@
     .study-head { display: none; }
     .study .row { grid-template-columns: 1fr; gap: 0; padding: 4px 6px; }
     .player { left: 50%; width: calc(100% - 24px); bottom: 12px; }
+    .player .sy-time, .player #sy-reset { display: none; }
+    .copy-group { margin-left: 0; }
   }
 </style>
 </head>
@@ -369,22 +381,12 @@
         <div class="lyrics-tools" id="lyrics-tools" hidden>
           <button class="btn" type="button" id="btn-mt">자동 직역</button>
           <button class="btn primary" type="button" id="btn-review">✨ 어색한 곳 찾기</button>
-          <button class="icon-btn" type="button" data-open-keys title="API 키 설정"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="15" r="4"/><path d="m10.8 12.2 8.7-8.7M16.5 6.5l2.5 2.5M14 9l2 2"/></svg></button>
         </div>
       </div>
-      <div class="copybar" id="copybar" hidden>
-        복사:
-        <button type="button" data-copy="orig">원문</button>
-        <button type="button" data-copy="mine">내 번역</button>
-        <button type="button" data-copy="both">원문 + 내 번역</button>
-      </div>
-      <div class="syncbar" id="syncbar" hidden>
-        <button class="btn primary" type="button" id="sy-play">▶ 싱크 시작</button>
-        <span class="sy-time" id="sy-time">0:00</span>
-        <button type="button" class="sy-adj" data-adj="-0.5" title="가사를 0.5초 늦게">−0.5초</button>
-        <button type="button" class="sy-adj" data-adj="0.5" title="가사를 0.5초 빠르게">+0.5초</button>
-        <button type="button" class="sy-adj" id="sy-reset">처음으로</button>
-        <span class="sy-hint" id="sy-hint">노래가 시작할 때 ▶를 누르세요. 어긋나면 지금 부르는 줄의 원문을 누르면 거기로 맞춰져요. (스페이스: 재생/멈춤)</span>
+      <div class="subbar" id="copybar" hidden>
+        <button type="button" class="chip" id="yomi-btn" aria-pressed="true" title="일본어 줄 아래에 한글 발음 보기">발음</button>
+        <span class="sub-tip" id="sy-hint"></span>
+        <span class="copy-group">복사<button type="button" data-copy="orig">원문</button><button type="button" data-copy="mine">내 번역</button><button type="button" data-copy="both">둘 다</button></span>
       </div>
       <div id="tx-status" class="tx-status" hidden></div>
       <div id="review" class="review" hidden></div>
@@ -421,8 +423,17 @@
 </div>
 
 <div class="player" id="player" hidden>
-  <div class="mini" id="p-art"></div>
-  <div class="meta"><b class="jp" id="p-title"></b><span class="jp" id="p-sub"></span></div>
+  <button type="button" class="p-info" id="p-info" title="가사로 가기">
+    <div class="mini" id="p-art"></div>
+    <div class="meta"><b class="jp" id="p-title"></b><span class="jp" id="p-sub"></span></div>
+  </button>
+  <div class="p-sync" id="p-sync" hidden>
+    <button type="button" class="p-ic" id="sy-reset" title="처음으로">↺</button>
+    <button type="button" class="p-ic" data-adj="-0.5" title="가사를 0.5초 늦게">-0.5</button>
+    <button type="button" class="p-play" id="sy-play" title="싱크 재생/멈춤 (스페이스)">▶</button>
+    <button type="button" class="p-ic" data-adj="0.5" title="가사를 0.5초 빠르게">+0.5</button>
+    <span class="sy-time" id="sy-time">0:00</span>
+  </div>
   <button type="button" id="p-go">가사 보기</button>
 </div>
 
@@ -928,13 +939,13 @@
     await Promise.all([worker(), worker(), worker()]);
   }
 
-  /* ---------- 곡 카드의 버튼: 즐겨찾기, 수록 앨범 보기 ---------- */
+  /* ---------- 곡 카드의 버튼: 즐겨찾기, 앨범 수록곡 보기 ---------- */
   function renderActions() {
     const slot = $('#act-slot'); if (!slot) return;
     const f = currentFav();
     const albumId = result?.status !== 'album' ? result?.song?.albumId : null;
     slot.innerHTML = `${f ? `<button class="btn fav${isFav(f) ? ' on' : ''}" type="button" id="fav-btn">${isFav(f) ? '★ 즐겨찾기됨' : '☆ 즐겨찾기'}</button>` : ''}
-      ${albumId ? `<button class="btn" type="button" id="open-album">💿 수록 앨범 보기</button>` : ''}`;
+      ${albumId ? `<button class="btn" type="button" id="open-album">💿 앨범 수록곡 보기</button>` : ''}`;
     $('#fav-btn')?.addEventListener('click', () => { toggleFav(currentFav()); renderActions(); });
     $('#open-album')?.addEventListener('click', () => {
       state = { kind: 'album', title: result.song.album ? albumName(result.song.album) : '', artist: result.song.artist, albumId, reason: `「${result.song.title}」이 실린 앨범이에요.` };
@@ -955,9 +966,12 @@
     paintArt($('#p-art'), s.art, s.title);
     $('#p-title').textContent = s.title;
     $('#p-sub').textContent = s.artist || '';
-    $('#p-go').hidden = result.status !== 'found';
+    $('#p-sync').hidden = !sync.lines.length;
+    $('#p-go').hidden = result.status !== 'found' || sync.lines.length > 0;
   }
-  $('#p-go').addEventListener('click', () => $('#lyrics').scrollIntoView({ behavior: 'smooth', block: 'start' }));
+  const goLyrics = () => { if (!$('#lyrics').hidden) $('#lyrics').scrollIntoView({ behavior: 'smooth', block: 'start' }); };
+  $('#p-go').addEventListener('click', goLyrics);
+  $('#p-info').addEventListener('click', goLyrics);
 
   /* ---------- 검색 실행 ---------- */
   async function search(autoFix) {
@@ -1159,6 +1173,7 @@
     requestAnimationFrame(() => $('#lyrics-out').querySelectorAll('.draft').forEach(grow));
 
     setupSync();
+    renderYomi();
     if (!SERVER) { txStatus('자동 직역과 「어색한 곳 찾기」는 바탕화면 「가사 찾기」 바로가기로 열었을 때만 쓸 수 있어요.'); return; }
     refreshKeyStatus().then(() => {
       if (!keyStatus.deepl) txStatus('⚙에서 DeepL API 키를 넣으면 자동으로 직역해 드려요. 지금은 직접 번역을 적을 수 있어요.');
@@ -1307,7 +1322,7 @@
   const fmtTime = (s) => { s = Math.max(0, s); return `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`; };
   const syncPos = () => (sync.playing ? (performance.now() - sync.startAt) / 1000 : sync.pos);
   function syncLabel() {
-    $('#sy-play').textContent = sync.playing ? '❚❚ 멈춤' : (sync.pos > 0 ? '▶ 이어서' : '▶ 싱크 시작');
+    $('#sy-play').textContent = sync.playing ? '❚❚' : '▶';
     $('.study')?.classList.toggle('syncing', sync.playing || sync.pos > 0);
   }
   function tickSync(force) {
@@ -1341,23 +1356,24 @@
   function stopSync() {
     clearInterval(sync.timer);
     Object.assign(sync, { lines: [], playing: false, pos: 0, cur: -1 });
-    $('#syncbar').hidden = true;
+    $('#p-sync').hidden = true;
+    $('#sy-hint').textContent = '';
   }
   function setupSync() {
     stopSync();
     sync.lines = result?.synced ? mapSync(parseLRC(result.synced), lyricLines()) : [];
     const has = sync.lines.length > 0;
-    $('#syncbar').hidden = false;
-    $('#syncbar').querySelectorAll('button, .sy-time').forEach((el) => (el.hidden = !has));
+    $('#p-sync').hidden = !has;
+    $('#p-go').hidden = has;
     $('#sy-hint').textContent = has
-      ? '노래가 시작할 때 ▶를 누르세요. 어긋나면 지금 부르는 줄의 원문을 누르면 거기로 맞춰져요. (스페이스: 재생/멈춤)'
-      : '이 곡은 공개 가사 데이터베이스에 줄별 시간 정보가 없어서 싱크 재생을 쓸 수 없어요.';
+      ? '아래 막대의 ▶를 노래 시작에 맞춰 누르면 가사가 따라가요. 어긋나면 부르는 줄을 누르세요.'
+      : '이 곡은 싱크 정보가 없어요.';
     $('#sy-time').textContent = '0:00';
     syncLabel();
   }
   $('#sy-play').addEventListener('click', () => playSync(!sync.playing));
   $('#sy-reset').addEventListener('click', () => { playSync(false); setPos(0); });
-  document.querySelectorAll('.syncbar [data-adj]').forEach((b) => b.addEventListener('click', () => setPos(syncPos() + Number(b.dataset.adj))));
+  document.querySelectorAll('.p-sync [data-adj]').forEach((b) => b.addEventListener('click', () => setPos(syncPos() + Number(b.dataset.adj))));
   // 싱크 중에 원문 줄을 누르면 그 줄 시간으로 맞춤 (드래그해서 복사할 때는 무시)
   $('#lyrics-out').addEventListener('click', (e) => {
     const o = e.target.closest('.orig');
@@ -1369,6 +1385,117 @@
   document.addEventListener('keydown', (e) => {
     if (e.key !== ' ' || !sync.lines.length ||e.target.closest('input, textarea, button, [contenteditable]')) return;
     e.preventDefault(); playSync(!sync.playing);
+  });
+
+  /* ---------- 발음: 일본어 가사 줄 아래에 한글 발음 (kuromoji로 읽기를 구해 한글로) ---------- */
+  let yomiOn = (() => { try { return localStorage.getItem('lyrics-yomi') !== 'off'; } catch { return true; } })();
+  let tokenizerP = null, tokenizerReady = false;
+  const yomiCache = new Map();
+  function getTokenizer() {
+    if (!tokenizerP) {
+      tokenizerP = new Promise((res, rej) => {
+        const build = () => window.kuromoji.builder({ dicPath: 'vendor/kuromoji/dict/' })
+          .build((err, t) => (err ? rej(err) : (tokenizerReady = true, res(t))));
+        if (window.kuromoji) return build();
+        const s = document.createElement('script');
+        s.src = 'vendor/kuromoji/kuromoji.js'; s.onload = build; s.onerror = () => rej(new Error('load'));
+        document.head.appendChild(s);
+      }).catch((e) => { tokenizerP = null; throw e; });
+    }
+    return tokenizerP;
+  }
+  const KANA1 = {
+    ア: '아', イ: '이', ウ: '우', エ: '에', オ: '오', カ: '카', キ: '키', ク: '쿠', ケ: '케', コ: '코',
+    ガ: '가', ギ: '기', グ: '구', ゲ: '게', ゴ: '고', サ: '사', シ: '시', ス: '스', セ: '세', ソ: '소',
+    ザ: '자', ジ: '지', ズ: '즈', ゼ: '제', ゾ: '조', タ: '타', チ: '치', ツ: '츠', テ: '테', ト: '토',
+    ダ: '다', ヂ: '지', ヅ: '즈', デ: '데', ド: '도', ナ: '나', ニ: '니', ヌ: '누', ネ: '네', ノ: '노',
+    ハ: '하', ヒ: '히', フ: '후', ヘ: '헤', ホ: '호', バ: '바', ビ: '비', ブ: '부', ベ: '베', ボ: '보',
+    パ: '파', ピ: '피', プ: '푸', ペ: '페', ポ: '포', マ: '마', ミ: '미', ム: '무', メ: '메', モ: '모',
+    ヤ: '야', ユ: '유', ヨ: '요', ラ: '라', リ: '리', ル: '루', レ: '레', ロ: '로', ワ: '와', ヲ: '오',
+    ヴ: '부', ァ: '아', ィ: '이', ゥ: '우', ェ: '에', ォ: '오', ャ: '야', ュ: '유', ョ: '요', ヮ: '와',
+    '、': ', ', '。': '. ', '　': ' ',
+  };
+  const KANA2 = {
+    キャ: '캬', キュ: '큐', キョ: '쿄', ギャ: '갸', ギュ: '규', ギョ: '교', シャ: '샤', シュ: '슈', ショ: '쇼', シェ: '셰',
+    ジャ: '자', ジュ: '주', ジョ: '조', ジェ: '제', チャ: '차', チュ: '추', チョ: '초', チェ: '체', ニャ: '냐', ニュ: '뉴', ニョ: '뇨',
+    ヒャ: '햐', ヒュ: '휴', ヒョ: '효', ビャ: '뱌', ビュ: '뷰', ビョ: '뵤', ピャ: '퍄', ピュ: '퓨', ピョ: '표',
+    ミャ: '먀', ミュ: '뮤', ミョ: '묘', リャ: '랴', リュ: '류', リョ: '료', ファ: '화', フィ: '휘', フェ: '훼', フォ: '훠',
+    ティ: '티', ディ: '디', トゥ: '투', ドゥ: '두', デュ: '듀', テュ: '튜', ウィ: '위', ウェ: '웨', ウォ: '워',
+    ヴァ: '바', ヴィ: '비', ヴェ: '베', ヴォ: '보', ツァ: '차', イェ: '예', クァ: '콰',
+  };
+  // 앞 글자에 받침 붙이기 (ン → ㄴ/ㅁ/ㅇ, ッ → ㅅ)
+  const addFinal = (s, t) => {
+    const c = s.charCodeAt(s.length - 1);
+    return c >= 0xAC00 && c <= 0xD7A3 && (c - 0xAC00) % 28 === 0 ? s.slice(0, -1) + String.fromCharCode(c + t) : null;
+  };
+  function kanaToHangul(kana) {
+    const k = kana.replace(/[ぁ-ゖ]/g, (ch) => String.fromCharCode(ch.charCodeAt(0) + 0x60));
+    let out = '';
+    for (let i = 0; i < k.length; i++) {
+      const two = k.slice(i, i + 2);
+      if (KANA2[two]) { out += KANA2[two]; i++; continue; }
+      const ch = k[i];
+      if (ch === 'ン') {
+        let j = i + 1; while (k[j] === ' ') j++;
+        const nx = k[j] || '';
+        const t = /[マミムメモバビブベボパピプペポ]/.test(nx) ? 16 : /[カキクケコガギグゲゴ]/.test(nx) ? 21 : 4;
+        out = addFinal(out, t) ?? out + '응';
+        continue;
+      }
+      if (ch === 'ッ') { out = addFinal(out, 19) ?? out; continue; }
+      if (ch === 'ー') continue;
+      out += KANA1[ch] ?? ch;
+    }
+    return out;
+  }
+  const HAS_JA = /[぀-ヿ一-鿿]/;
+  function yomiLine(tk, line) {
+    if (!HAS_JA.test(line)) return '';
+    if (yomiCache.has(line)) return yomiCache.get(line);
+    const toks = tk.tokenize(line);
+    let kana = '';
+    toks.forEach((t, i) => {
+      const s = t.surface_form;
+      if (!s.trim()) { kana += ' '; return; }
+      const p = t.pronunciation && t.pronunciation !== '*' ? t.pronunciation : (t.reading && t.reading !== '*' ? t.reading : s);
+      const prev = toks[i - 1];
+      // 조사·조동사·접미사 등은 앞말에 붙여서 어절 단위로 띄움
+      const glue = !prev || !prev.surface_form.trim() || ['助詞', '助動詞', '記号'].includes(t.pos)
+        || ['接尾', '非自立'].includes(t.pos_detail_1) || prev.pos === '接頭詞' || /[「『（(【〈《]$/.test(prev.surface_form);
+      kana += (glue ? '' : ' ') + p;
+    });
+    const y = kanaToHangul(kana).replace(/\s+/g, ' ').trim();
+    yomiCache.set(line, y);
+    return y;
+  }
+  async function renderYomi() {
+    const study = $('.study'); if (!study) return;
+    const btn = $('#yomi-btn');
+    study.classList.toggle('no-yomi', !yomiOn);
+    btn.setAttribute('aria-pressed', String(yomiOn));
+    if (!yomiOn) return;
+    const mine = result;
+    let tk;
+    try {
+      if (!tokenizerReady) btn.textContent = '발음 불러오는 중…';
+      tk = await getTokenizer();
+    } catch { toast('발음 사전을 불러오지 못했어요'); yomiOn = false; study.classList.add('no-yomi'); btn.setAttribute('aria-pressed', 'false'); return; }
+    finally { btn.textContent = '발음'; }
+    if (mine !== result) return;
+    const lines = lyricLines();
+    document.querySelectorAll('.study .orig').forEach((o) => {
+      const i = Number(o.closest('.row').id.slice(4));
+      const text = yomiLine(tk, lines[i] || '');
+      let y = o.querySelector('.yomi');
+      if (!text) { y?.remove(); return; }
+      if (!y) { y = document.createElement('span'); y.className = 'yomi'; o.appendChild(y); }
+      y.textContent = text;
+    });
+  }
+  $('#yomi-btn').addEventListener('click', () => {
+    yomiOn = !yomiOn;
+    try { localStorage.setItem('lyrics-yomi', yomiOn ? 'on' : 'off'); } catch { /* 무시 */ }
+    renderYomi();
   });
 
   /* ---------- API 키 설정 ---------- */
