@@ -280,7 +280,6 @@
   .btn.login { width: 100%; justify-content: center; padding: 11px; font-size: .9rem; display: flex; gap: 8px; align-items: center; }
   .btn.login.google { background: #fff; border: 1px solid var(--line); color: #1f1f1f; }
   .btn.login.google b { color: #4285f4; font-weight: 900; }
-  .btn.login.kakao { background: #fee500; color: #191919; }
   .btn.danger { color: #c4142e; }
   .acct-actions { display: flex; gap: 8px; margin-top: 6px; }
   #acct-sync.err { color: #c4142e; }
@@ -480,7 +479,6 @@
     <div id="acct-out" class="acct-box">
       <p class="sheet-desc">로그인하면 즐겨찾기·최근 검색·내 번역이 계정에 저장돼서 다른 기기에서도 이어서 쓸 수 있어요. API 키는 계정에 저장하지 않아요.</p>
       <button class="btn login google" type="button" data-login="google"><b>G</b> Google로 계속하기</button>
-      <button class="btn login kakao" type="button" data-login="kakao"><b>💬</b> 카카오로 계속하기</button>
       <small>로그인하면 <a href="privacy.html" target="_blank" rel="noopener">개인정보처리방침</a>에 동의하는 것으로 봐요.</small>
     </div>
     <div id="acct-in" class="acct-box" hidden>
@@ -1807,13 +1805,13 @@
   $('#nav-search').addEventListener('click', () => { window.scrollTo({ top: 0, behavior: 'smooth' }); q.focus(); });
 
   /* =====================================================
-     로그인 (Supabase: Google·카카오) & 기기 간 동기화
+     로그인 (Supabase: Google) & 기기 간 동기화
      - 저장: 즐겨찾기, 최근 검색, 곡별 "내 번역" 초안 (가사 원문과 API 키는 저장 안 함)
      ===================================================== */
   const SUPABASE_URL = 'https://qymlkqdloglpddeyurhc.supabase.co';
   const SUPABASE_ANON_KEY = 'sb_publishable_TO5ZOJ2m7bwWYwfF4StN9g_ndt7C4e3';   // 공개용 키 — RLS로 보호돼서 페이지에 넣어도 됨
   const SB_SDK = 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.115.0/+esm';
-  const LOGIN_PROVIDERS = ['google'];   // 카카오 설정이 끝나면 'kakao' 추가
+  const LOGIN_PROVIDERS = ['google'];
   const SYNC_FLAG = 'lyrics-sync-uid';   // 이 브라우저 데이터를 이미 계정에 합쳤는지
   let sb = null, user = null;
 
