@@ -1,0 +1,10 @@
+# API 키 — 절대 올리지 않음
+keys.json
+.dev.vars
+*.key
+
+# 로컬 실행 부산물
+node_modules/
+server.log
+.wrangler/
+.claude/

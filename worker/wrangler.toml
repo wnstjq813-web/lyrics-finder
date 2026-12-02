@@ -1,0 +1,7 @@
+name = "lyrics-deepl-proxy"
+main = "deepl-proxy.js"
+compatibility_date = "2026-11-01"
+
+[vars]
+# 쉼표로 구분. GitHub Pages 주소가 정해지면 https://<깃허브아이디>.github.io 를 넣음
+ALLOWED_ORIGINS = "https://ilbongasachat.com,https://www.ilbongasachat.com,https://wnstjq813-web.github.io"

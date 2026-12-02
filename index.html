@@ -1,0 +1,1514 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>가사 찾기</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700;800&family=Noto+Sans+KR:wght@400;500;700;800&display=swap" rel="stylesheet">
+<style>
+  /* ---------- Apple Music 낮 모드 ---------- */
+  :root {
+    --bg: #ffffff;
+    --sidebar: #f6f6f8;
+    --card: #f2f2f4;
+    --card-hover: #e9e9ed;
+    --line: rgba(0,0,0,.08);
+    --text: #1d1d1f;
+    --muted: #6e6e73;
+    --faint: #aeaeb2;
+    --accent: #fa2d48;
+    --accent-soft: rgba(250,45,72,.10);
+    --glass: rgba(255,255,255,.78);
+    --shadow: 0 10px 30px rgba(0,0,0,.12);
+    color-scheme: light;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; }
+  body {
+    background: var(--bg); color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue", "Noto Sans KR", "Noto Sans JP", "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
+    -webkit-font-smoothing: antialiased; letter-spacing: -.01em;
+  }
+  .jp { font-family: -apple-system, "Hiragino Sans", "Noto Sans JP", "Yu Gothic", sans-serif; }
+  button, input, textarea { font: inherit; color: inherit; }
+  a { color: var(--accent); text-decoration: none; }
+  a:hover { text-decoration: underline; }
+
+  .app { display: grid; grid-template-columns: 232px 1fr; min-height: 100%; }
+
+  /* ---------- 사이드바 ---------- */
+  .sidebar {
+    background: var(--sidebar); border-right: 1px solid var(--line);
+    padding: 22px 12px; position: sticky; top: 0; height: 100vh; overflow-y: auto;
+  }
+  .brand { display: flex; align-items: center; gap: 9px; font-weight: 800; font-size: 1.1rem; padding: 0 8px 18px; }
+  .brand .logo {
+    width: 28px; height: 28px; border-radius: 7px; display: grid; place-items: center;
+    background: linear-gradient(135deg, #fb5c74, #fa233b); color: #fff; font-size: .95rem;
+  }
+  .side-label { font-size: .72rem; color: var(--muted); font-weight: 700; padding: 16px 8px 6px; }
+  .side-item {
+    display: flex; align-items: center; gap: 10px; width: 100%; text-align: left;
+    background: none; border: 0; padding: 7px 8px; border-radius: 7px; cursor: pointer; font-size: .86rem;
+  }
+  .side-item:hover, .side-item.active { background: var(--card-hover); }
+  .side-item .ico { color: var(--accent); width: 18px; text-align: center; flex: none; }
+  .side-item .t { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .side-empty { color: var(--muted); font-size: .8rem; padding: 4px 8px; }
+
+  /* ---------- 메인 ---------- */
+  main { min-width: 0; padding: 36px 44px 140px; max-width: 1040px; }
+  h1 { font-size: 2.1rem; font-weight: 800; margin: 0 0 18px; letter-spacing: -.02em; }
+  h2 { font-size: 1.25rem; font-weight: 800; margin: 0; letter-spacing: -.015em; }
+
+  .search {
+    display: flex; align-items: flex-start; gap: 8px;
+    background: var(--card); border: 1px solid transparent; border-radius: 12px;
+    padding: 9px 9px 9px 14px; transition: box-shadow .15s, border-color .15s;
+  }
+  .search:focus-within { box-shadow: 0 0 0 4px var(--accent-soft); border-color: var(--accent); background: #fff; }
+  .search .mag { color: var(--muted); padding-top: 6px; }
+  .search textarea {
+    flex: 1; border: 0; background: transparent; resize: none; outline: none;
+    font-size: 1.05rem; line-height: 1.5; padding: 4px 0; min-height: 34px; max-height: 180px;
+  }
+  .search textarea::placeholder { color: var(--muted); }
+  .icon-btn {
+    flex: none; width: 34px; height: 34px; border-radius: 50%; border: 0; cursor: pointer;
+    background: transparent; color: var(--muted); display: grid; place-items: center; font-size: 1rem;
+  }
+  .icon-btn:hover { background: var(--card-hover); color: var(--text); }
+  .page-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 18px; }
+  .page-head h1 { margin: 0; }
+  .head-btn, .pick-btn {
+    display: inline-flex; align-items: center; gap: 7px; flex: none; cursor: pointer;
+    border: 1px solid var(--line); background: #fff; color: var(--text);
+    border-radius: 99px; font-weight: 600; font-size: .84rem; transition: border-color .15s, color .15s;
+  }
+  .head-btn { padding: 8px 14px; }
+  .pick-btn { height: 34px; padding: 0 13px; }
+  .head-btn svg, .pick-btn svg { color: var(--accent); }
+  .head-btn:hover, .pick-btn:hover { border-color: var(--accent); color: var(--accent); }
+  .dot { width: 8px; height: 8px; border-radius: 50%; background: #ff9f0a; flex: none; margin-left: 2px; }
+  .search .mag { display: grid; place-items: center; height: 34px; }
+  .keybanner {
+    margin-top: 14px; display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
+    background: #fff4d6; color: #6b4a00; border-radius: 12px; padding: 12px 14px; font-size: .86rem;
+  }
+  .tip { color: var(--muted); font-size: .82rem; margin: 10px 2px 0; }
+  .tip kbd { background: #fff; border: 1px solid var(--line); border-radius: 4px; padding: 0 5px; font-size: .75rem; }
+
+  .ocr { margin-top: 14px; font-size: .85rem; color: var(--muted); display: flex; gap: 14px; align-items: center; }
+  .ocr .col { flex: 1; min-width: 0; }
+  .bar { height: 4px; background: var(--card); border-radius: 4px; overflow: hidden; margin-top: 6px; }
+  .bar i { display: block; height: 100%; width: 0; background: var(--accent); transition: width .2s; }
+  .ocr img { max-height: 64px; max-width: 160px; border-radius: 8px; border: 1px solid var(--line); flex: none; }
+
+  /* ---------- 곡 카드 (Now Playing 느낌) ---------- */
+  .now { margin-top: 30px; display: grid; grid-template-columns: 200px 1fr; gap: 28px; align-items: end; }
+  .art {
+    width: 100%; aspect-ratio: 1; border-radius: 10px; box-shadow: var(--shadow);
+    display: grid; place-items: center; color: rgba(255,255,255,.92);
+    font-size: 4rem; font-weight: 800; overflow: hidden; position: relative; background-size: cover; background-position: center;
+  }
+  .art.gen::after {
+    content: ""; position: absolute; inset: 0;
+    background: radial-gradient(circle at 30% 20%, rgba(255,255,255,.3), transparent 55%);
+  }
+  .now .kind { font-size: .74rem; font-weight: 800; color: var(--accent); letter-spacing: .04em; }
+  .field {
+    display: block; width: 100%; border: 0; background: transparent; outline: none;
+    border-radius: 6px; padding: 2px 6px; margin-left: -6px;
+  }
+  .field:hover { background: var(--card); }
+  .field:focus { background: var(--card); box-shadow: 0 0 0 2px var(--accent-soft); }
+  .field.big { font-size: 2rem; font-weight: 800; letter-spacing: -.02em; }
+  .field.mid { font-size: 1.3rem; color: var(--accent); font-weight: 500; }
+  .field::placeholder { color: var(--faint); font-weight: 500; }
+  .reason { color: var(--muted); font-size: .82rem; margin: 8px 0 4px; }
+  .fixnote {
+    display: inline-block; margin: 6px 0 4px; font-size: .82rem; font-weight: 600;
+    background: #fff4d6; color: #8a5a00; border-radius: 6px; padding: 4px 9px;
+  }
+  .actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 12px; }
+  .btn {
+    display: inline-flex; align-items: center; gap: 7px; border: 0; cursor: pointer;
+    padding: 9px 18px; border-radius: 8px; font-weight: 700; font-size: .88rem;
+    background: var(--card); color: var(--accent);
+  }
+  .btn:hover { background: var(--card-hover); text-decoration: none; }
+  .btn.primary { background: var(--accent); color: #fff; }
+  .btn.primary:hover { filter: brightness(1.06); background: var(--accent); }
+  .seg { display: inline-flex; background: var(--card); border-radius: 8px; padding: 2px; }
+  .seg button {
+    border: 0; background: transparent; padding: 7px 12px; border-radius: 6px; cursor: pointer;
+    font-size: .8rem; color: var(--muted); font-weight: 700;
+  }
+  .seg button.on { background: #fff; color: var(--text); box-shadow: 0 1px 3px rgba(0,0,0,.12); }
+
+  /* ---------- 다른 후보 ---------- */
+  .shelf { margin-top: 36px; }
+  .shelf-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; border-top: 1px solid var(--line); padding-top: 14px; }
+  .shelf-head p { margin: 2px 0 0; color: var(--muted); font-size: .82rem; }
+  .shelf-head button { background: none; border: 0; color: var(--accent); cursor: pointer; font-size: .85rem; white-space: nowrap; }
+  .cands { display: grid; grid-auto-flow: column; grid-auto-columns: 150px; gap: 16px; overflow-x: auto; padding: 14px 2px 6px; }
+  .cand { text-align: left; background: none; border: 0; padding: 0; cursor: pointer; }
+  .cand .cover { aspect-ratio: 1; border-radius: 8px; background-size: cover; background-position: center; box-shadow: 0 2px 10px rgba(0,0,0,.1); transition: transform .2s; display: grid; place-items: center; color: #fff; font-size: 2.4rem; font-weight: 800; }
+  .cand:hover .cover { transform: scale(1.03); }
+  .cand b { display: block; margin-top: 8px; font-size: .85rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .cand span { display: block; font-size: .78rem; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+  /* ---------- 가사 ---------- */
+  .lyrics { margin-top: 36px; }
+  .lyrics-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; border-top: 1px solid var(--line); padding-top: 14px; }
+  .lyrics-head .meta { color: var(--muted); font-size: .82rem; margin-top: 3px; }
+  .lyrics-tools { display: flex; gap: 8px; }
+  .lyrics-body {
+    margin-top: 18px; padding: 26px 28px; border-radius: 14px; background: var(--card);
+    white-space: pre-wrap; user-select: text; -webkit-user-select: text; cursor: text;
+    font-size: 1.28rem; font-weight: 700; line-height: 1.85; letter-spacing: 0; word-break: break-word;
+  }
+  .lyrics-body::selection, .lyrics-body *::selection { background: rgba(250,45,72,.22); }
+  .state { margin-top: 18px; padding: 26px 28px; border-radius: 14px; background: var(--card); color: var(--muted); font-size: .92rem; line-height: 1.6; }
+  .state b { color: var(--text); }
+  .spinner { display: inline-block; width: 14px; height: 14px; border: 2px solid var(--faint); border-top-color: var(--accent); border-radius: 50%; animation: spin .8s linear infinite; vertical-align: -2px; margin-right: 8px; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .skeleton { margin-top: 12px; height: 14px; border-radius: 7px; background: linear-gradient(90deg, #e6e6ea, #f3f3f6, #e6e6ea); background-size: 200% 100%; animation: shimmer 1.2s infinite; }
+  @keyframes shimmer { to { background-position: -200% 0; } }
+  .credit { margin-top: 10px; color: var(--muted); font-size: .76rem; }
+
+  /* ---------- 번역 공부 화면 ---------- */
+  .copybar { margin-top: 12px; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; color: var(--muted); font-size: .8rem; }
+  .copybar button { border: 1px solid var(--line); background: #fff; border-radius: 99px; padding: 5px 12px; cursor: pointer; font-size: .8rem; font-weight: 600; }
+  .copybar button:hover { border-color: var(--accent); color: var(--accent); }
+  .tx-status { margin-top: 14px; font-size: .85rem; color: var(--muted); }
+  .tx-status.err { color: #c4142e; }
+  /* 앨범 수록곡 */
+  .tracks { margin-top: 12px; }
+  .disc { font-size: .74rem; font-weight: 800; color: var(--muted); padding: 14px 10px 4px; }
+  .track {
+    display: grid; grid-template-columns: 30px 1fr auto 44px; gap: 12px; align-items: center; width: 100%;
+    text-align: left; background: none; border: 0; border-bottom: 1px solid var(--line); padding: 9px 10px; cursor: pointer; border-radius: 6px;
+  }
+  .track:hover { background: #f7f7f9; }
+  .track .tno { color: var(--muted); font-size: .85rem; text-align: right; }
+  .track .tt { font-weight: 600; font-size: .95rem; min-width: 0; }
+  .track .tt small { display: block; font-weight: 400; color: var(--muted); font-size: .76rem; }
+  .track .tdur { color: var(--muted); font-size: .8rem; text-align: right; }
+  .track .tly { font-size: .72rem; font-weight: 700; }
+  .track .has { color: #1a8f3c; background: #e6f6ea; border-radius: 99px; padding: 2px 8px; }
+  .track .no { color: var(--faint); }
+  .spinner.sm { width: 10px; height: 10px; border-width: 2px; margin: 0; }
+  .act-slot { display: contents; }
+  .btn.fav.on { color: #c98a00; background: #fff4d6; }
+
+  /* 가사: 테두리·상자 없이 두 줄씩 나란히, 촘촘하게 */
+  .study { margin-top: 14px; }
+  .study-head {
+    display: grid; grid-template-columns: 1fr 1fr; gap: 28px; padding: 0 10px 6px;
+    font-size: .72rem; font-weight: 800; color: var(--muted); letter-spacing: .03em; border-bottom: 1px solid var(--line);
+  }
+  .study-body { padding-top: 6px; }
+  .study .row { display: grid; grid-template-columns: 1fr 1fr; gap: 28px; align-items: start; padding: 2px 10px; border-radius: 6px; transition: background .2s; }
+  .study .row:hover { background: #f7f7f9; }
+  .study .row.hl { background: #fff4d6; }
+  .study .gap { height: 16px; }
+  .study .orig { font-size: 1.02rem; font-weight: 600; line-height: 1.75; user-select: text; white-space: pre-wrap; }
+  .draft {
+    display: block; width: 100%; resize: none; overflow: hidden; border: 0; outline: none; background: transparent;
+    margin: 0 0 0 -4px; padding: 0 4px; border-radius: 4px; font-size: 1rem; line-height: 1.75; color: #3a3a3c;
+  }
+  .draft:hover { background: rgba(0,0,0,.04); }
+  .draft:focus { background: #fff; color: var(--text); box-shadow: 0 0 0 2px var(--accent-soft), 0 0 0 1px var(--accent); }
+  .draft::placeholder { color: var(--faint); }
+  .mt { display: none; font-size: .74rem; color: var(--muted); line-height: 1.4; padding-bottom: 4px; }
+  .study .row:focus-within .mt:not(:empty) { display: block; } /* 고치는 줄에서만 원래 직역과 되돌리기 표시 */
+  .mt button { border: 0; background: none; color: var(--accent); cursor: pointer; font-size: .74rem; padding: 0 0 0 4px; }
+
+  .review { margin-top: 16px; }
+  .rv-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 10px; }
+  .rv-top-btns { display: flex; gap: 8px; }
+  .review .overall { font-size: .88rem; }
+  .review-list { grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); }
+  .review-list { display: grid; gap: 10px; }
+  .rv { background: #fff; border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; box-shadow: 0 1px 4px rgba(0,0,0,.04); }
+  .rv.done { opacity: .5; }
+  .rv-head { display: flex; gap: 8px; align-items: baseline; cursor: pointer; }
+  .rv-head .no { font-size: .74rem; font-weight: 800; color: var(--accent); flex: none; }
+  .rv-head .find { font-weight: 700; background: #ffe1e6; border-radius: 4px; padding: 0 4px; }
+  .rv-reason { font-size: .84rem; color: var(--muted); margin: 6px 0 8px; }
+  .rv-opts { display: flex; flex-wrap: wrap; gap: 6px; }
+  .rv-opts button { border: 0; border-radius: 99px; padding: 6px 12px; cursor: pointer; font-weight: 700; font-size: .82rem; background: var(--accent-soft); color: var(--accent); }
+  .rv-opts button.skip { background: var(--card); color: var(--muted); }
+
+  .modal { position: fixed; inset: 0; z-index: 70; background: rgba(0,0,0,.25); display: grid; place-items: center; padding: 16px; }
+  .sheet { width: min(460px, 100%); background: #fff; border-radius: 16px; padding: 22px; box-shadow: var(--shadow); display: grid; gap: 8px; }
+  .sheet-desc { margin: 0 0 6px; color: var(--muted); font-size: .84rem; line-height: 1.5; }
+  .sheet label { font-size: .86rem; font-weight: 700; margin-top: 8px; display: grid; gap: 6px; }
+  .sheet input { border: 1px solid var(--line); border-radius: 8px; padding: 9px 11px; background: var(--card); font-weight: 400; }
+  .sheet small { color: var(--muted); font-size: .76rem; }
+  .kst { font-weight: 600; font-size: .76rem; color: var(--muted); }
+  .kst.ok { color: #1a8f3c; }
+  .sheet-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 12px; }
+  .toast {
+    position: fixed; left: 50%; top: 22px; transform: translateX(-50%); z-index: 60;
+    background: rgba(29,29,31,.9); color: #fff; padding: 9px 16px; border-radius: 99px; font-size: .86rem; font-weight: 600;
+  }
+
+  /* ---------- 처음 화면 ---------- */
+  .examples { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 14px; margin-top: 14px; }
+  .ex { text-align: left; border: 0; cursor: pointer; border-radius: 12px; padding: 16px; background: var(--card); transition: background .15s; }
+  .ex:hover { background: var(--card-hover); }
+  .ex small { display: block; color: var(--accent); font-weight: 800; font-size: .72rem; margin-bottom: 6px; }
+  .ex pre { margin: 0; white-space: pre-wrap; font-family: inherit; font-size: .92rem; line-height: 1.45; }
+
+  /* ---------- 하단 미니 플레이어 ---------- */
+  .player {
+    position: fixed; left: calc(50% + 116px); bottom: 18px; transform: translateX(-50%);
+    width: min(540px, calc(100% - 280px)); display: flex; align-items: center; gap: 12px;
+    background: var(--glass); backdrop-filter: saturate(180%) blur(20px); -webkit-backdrop-filter: saturate(180%) blur(20px);
+    border: 1px solid var(--line); border-radius: 14px; padding: 8px 10px; box-shadow: var(--shadow);
+  }
+  .player .mini { width: 42px; height: 42px; border-radius: 6px; flex: none; display: grid; place-items: center; color: #fff; font-weight: 800; background-size: cover; background-position: center; }
+  .player .meta { flex: 1; min-width: 0; }
+  .player .meta b, .player .meta span { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .player .meta b { font-size: .88rem; }
+  .player .meta span { font-size: .78rem; color: var(--muted); }
+  .player button { border: 0; cursor: pointer; border-radius: 99px; padding: 8px 14px; font-weight: 700; font-size: .8rem; background: var(--accent); color: #fff; flex: none; }
+
+  .drop { position: fixed; inset: 0; z-index: 50; display: grid; place-items: center; background: rgba(255,255,255,.75); backdrop-filter: blur(6px); color: var(--accent); font-size: 1.3rem; font-weight: 800; }
+  .drop div { border: 2px dashed var(--accent); border-radius: 18px; padding: 40px 56px; background: #fff; }
+  footer { margin-top: 48px; color: var(--muted); font-size: .76rem; line-height: 1.6; }
+  [hidden] { display: none !important; }
+
+  @media (max-width: 760px) {
+    .app { grid-template-columns: 1fr; }
+    .sidebar { display: none; }
+    main { padding: 22px 16px 130px; }
+    h1 { font-size: 1.8rem; }
+    .now { grid-template-columns: 1fr; gap: 16px; }
+    .now .art { width: 62%; max-width: 240px; margin: 0 auto; }
+    .field.big { font-size: 1.5rem; }
+    .lyrics-body { padding: 20px 18px; font-size: 1.12rem; }
+    .pick-btn { padding: 0 10px; }
+    .pick-btn span { display: none; }
+    .study-head { display: none; }
+    .study .row { grid-template-columns: 1fr; gap: 0; padding: 4px 6px; }
+    .player { left: 50%; width: calc(100% - 24px); bottom: 12px; }
+  }
+</style>
+</head>
+<body>
+<div class="app">
+  <aside class="sidebar">
+    <div class="brand"><span class="logo">♪</span>가사 찾기</div>
+    <button class="side-item active" type="button" id="nav-search"><span class="ico"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg></span><span class="t">검색</span></button>
+    <div class="side-label">최근 검색</div>
+    <div id="side-history"></div>
+    <div class="side-label">즐겨찾기</div>
+    <div id="side-favs"></div>
+    <div class="side-label">설정</div>
+    <button class="side-item" type="button" data-open-keys><span class="ico"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="15" r="4"/><path d="m10.8 12.2 8.7-8.7M16.5 6.5l2.5 2.5M14 9l2 2"/></svg></span><span class="t">API 키 설정</span><span class="dot" data-key-dot hidden></span></button>
+  </aside>
+
+  <main>
+    <div class="page-head">
+      <h1>검색</h1>
+      <button class="head-btn" type="button" data-open-keys title="DeepL·Claude API 키 넣기">
+        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="15" r="4"/><path d="m10.8 12.2 8.7-8.7M16.5 6.5l2.5 2.5M14 9l2 2"/></svg>
+        API 키 설정<span class="dot" data-key-dot hidden></span>
+      </button>
+    </div>
+    <div class="search">
+      <span class="mag"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg></span>
+      <textarea id="q" rows="1" class="jp" placeholder="제목, 가수, 링크… 아무거나 붙여넣거나 스크린샷을 올리세요"></textarea>
+      <button class="icon-btn" type="button" id="clear" title="지우기" hidden><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+      <button class="pick-btn" type="button" id="pick" title="스크린샷 이미지 올리기">
+        <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="9" cy="10" r="1.8"/><path d="m21 16-5-5-9 9"/></svg>
+        <span>스크린샷</span>
+      </button>
+      <input type="file" id="file" accept="image/*" hidden>
+    </div>
+    <p class="tip">스크린샷은 <kbd>Ctrl</kbd>+<kbd>V</kbd>로 붙여넣거나 화면에 끌어다 놓으세요. 곡을 알아내서 가사를 바로 아래에 보여 드려요.</p>
+    <div class="keybanner" id="keybanner" hidden>
+      <span>자동 직역과 「어색한 곳 찾기」를 쓰려면 <b>DeepL·Claude API 키</b>를 한 번만 넣어 주세요.</span>
+      <button class="btn primary" type="button" data-open-keys>API 키 넣기</button>
+    </div>
+
+    <div id="ocr" class="ocr" hidden>
+      <img id="ocr-img" alt="올린 스크린샷">
+      <div class="col"><span id="ocr-msg"></span><div class="bar"><i id="ocr-bar"></i></div></div>
+    </div>
+
+    <section id="now" class="now" hidden></section>
+
+    <section id="lyrics" class="lyrics" hidden>
+      <div class="lyrics-head">
+        <div><h2 id="lyrics-h">가사</h2><div class="meta jp" id="lyrics-meta"></div></div>
+        <div class="lyrics-tools" id="lyrics-tools" hidden>
+          <button class="btn" type="button" id="btn-mt">자동 직역</button>
+          <button class="btn primary" type="button" id="btn-review">✨ 어색한 곳 찾기</button>
+          <button class="icon-btn" type="button" data-open-keys title="API 키 설정"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="15" r="4"/><path d="m10.8 12.2 8.7-8.7M16.5 6.5l2.5 2.5M14 9l2 2"/></svg></button>
+        </div>
+      </div>
+      <div class="copybar" id="copybar" hidden>
+        복사:
+        <button type="button" data-copy="orig">원문</button>
+        <button type="button" data-copy="mine">내 번역</button>
+        <button type="button" data-copy="both">원문 + 내 번역</button>
+      </div>
+      <div id="tx-status" class="tx-status" hidden></div>
+      <div id="review" class="review" hidden></div>
+      <div id="lyrics-out"></div>
+    </section>
+
+    <section id="cands-wrap" class="shelf" hidden>
+      <div class="shelf-head"><div><h2>다른 후보</h2><p>찾던 곡이 아니면 눌러서 바꾸세요.</p></div></div>
+      <div class="cands" id="cands"></div>
+    </section>
+
+    <section id="fav-shelf" class="shelf" hidden>
+      <div class="shelf-head"><div><h2>즐겨찾기</h2><p>눌러서 바로 가사나 수록곡을 열어요.</p></div></div>
+      <div class="cands" id="fav-list"></div>
+    </section>
+
+    <section id="intro" class="shelf">
+      <div class="shelf-head"><div><h2>이렇게 써 보세요</h2><p>눌러 보면 어떻게 인식해서 가사를 찾는지 볼 수 있어요.</p></div></div>
+      <div class="examples" id="examples"></div>
+    </section>
+
+    <section id="recent" class="shelf" hidden>
+      <div class="shelf-head"><div><h2>최근 검색</h2></div><button type="button" id="clear-history">지우기</button></div>
+      <div class="examples" id="recent-list"></div>
+    </section>
+
+    <footer>
+      가사는 공개 가사 데이터베이스 LRCLIB에서, 곡 정보와 앨범 아트는 Apple의 iTunes 검색에서 가져옵니다.
+      직역은 DeepL, 「어색한 곳 찾기」는 Claude API를 쓰며, <span data-keyplace>두 API 키는 이 컴퓨터의 keys.json에만 저장돼요.</span>
+      한국어 제목은 위키백과에서 일본어 원제를 찾아요. 스크린샷 글자 인식은 브라우저 안에서만 처리됩니다.
+      가사 저작권은 각 권리자에게 있으니 개인 공부용으로만 써 주세요.
+    </footer>
+  </main>
+</div>
+
+<div class="player" id="player" hidden>
+  <div class="mini" id="p-art"></div>
+  <div class="meta"><b class="jp" id="p-title"></b><span class="jp" id="p-sub"></span></div>
+  <button type="button" id="p-go">가사 보기</button>
+</div>
+
+<div class="modal" id="keys-modal" hidden>
+  <div class="sheet">
+    <h2>API 키 설정</h2>
+    <p class="sheet-desc" id="k-desc">키는 이 컴퓨터의 <code>keys.json</code> 파일에만 저장되고, 페이지에는 다시 보여 주지 않아요. 바꿀 때만 새 키를 넣으세요.</p>
+    <label>DeepL API 키 <span class="kst" id="k-deepl-st"></span>
+      <input type="password" id="k-deepl" autocomplete="off" placeholder="DeepL 계정의 API 키">
+    </label>
+    <small>자동 직역에 써요. DeepL API Free 요금제는 한 달 50만 자까지 무료예요.</small>
+    <label>Claude API 키 <span class="kst" id="k-claude-st"></span>
+      <input type="password" id="k-claude" autocomplete="off" placeholder="sk-ant-…">
+    </label>
+    <small>「어색한 곳 찾기」에 써요. 누를 때마다 Claude API 사용료가 조금 나가요.</small>
+    <div class="sheet-actions">
+      <button class="btn" type="button" id="k-cancel">닫기</button>
+      <button class="btn primary" type="button" id="k-save">저장</button>
+    </div>
+  </div>
+</div>
+
+<div class="drop" id="drop" hidden><div>여기에 스크린샷을 놓으세요</div></div>
+<div class="toast" id="toast" hidden></div>
+
+<script>
+(() => {
+  const $ = (s) => document.querySelector(s);
+  const enc = encodeURIComponent;
+  const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const JP = /[぀-ヿ㐀-鿿ｦ-ﾟ]/;
+  const KR = /[가-힣]/;
+  const HISTORY_KEY = 'lyrics-finder-history-v3';
+
+  /* =====================================================
+     1. 입력 해석: 붙여넣은 내용이 무엇인지 판단
+     ===================================================== */
+  const JUNK = [
+    /^歌詞$/, /^lyrics?$/i, /^apple\s*music$/i, /^spotify$/i, /^youtube( music)?$/i, /^line music$/i,
+    /^-?\d{1,2}:\d{2}(:\d{2})?$/, /^[-–—]?\d{1,2}:\d{2}\s+[-–—]?\d{1,2}:\d{2}$/,
+    /^(live|e|explicit|lossless|ロスレス|dolby atmos|ドルビーアトモス|hi-?res.*|ハイレゾ.*)$/i,
+    /^(再生中|now playing|次に再生|up next|続けて再生|autoplay|시청 중|재생 중)$/i,
+    /^[\s♪♫·・•\-–—|_=~.。、,:;'"`*]+$/, /^\d+%$/,
+  ];
+  function cleanTitle(s) {
+    return s
+      .replace(/[【\[(（][^】\])）]*?(official|mv|pv|music\s*video|lyric|audio|歌詞|公式|full|ver\.?|version|live|ライブ)[^】\])）]*?[】\])）]/gi, '')
+      .replace(/\b(official\s+)?(music\s+video|lyric\s+video|official\s+audio|audio|mv|pv)\b/gi, '')
+      .replace(/[\s\-–—|/／]+$/, '').replace(/^[\s\-–—|]+/, '').trim();
+  }
+  const song = (title, artist, reason) => ({ kind: 'song', title: cleanTitle(title || ''), artist: (artist || '').trim(), reason });
+
+  function parse(raw) {
+    let text = raw.normalize('NFKC').replace(/\r/g, '').trim();
+    if (!text) return null;
+    const urlMatch = text.match(/https?:\/\/\S+/);
+    if (urlMatch) {
+      try {
+        const url = new URL(urlMatch[0]);
+        const segs = url.pathname.split('/').filter(Boolean).map((s) => { try { return decodeURIComponent(s); } catch { return s; } });
+        const i = segs.findIndex((s) => s === 'song' || s === 'album');
+        if (/music\.apple\.com$/.test(url.hostname) && i >= 0 && segs[i + 1] && !/^\d+$/.test(segs[i + 1])) {
+          const name = segs[i + 1].replace(/-/g, ' ');
+          const id = segs.find((s) => /^\d{5,}$/.test(s));
+          const trackId = url.searchParams.get('i');
+          // 앨범 링크(곡 지정 없음) → 앨범, 곡 링크 → 곡 번호로 정확히 찾기
+          if (segs[i] === 'album' && !trackId && id) return { kind: 'album', title: name, artist: '', albumId: id, reason: 'Apple Music 앨범 링크예요.' };
+          return { ...song(trackId ? '' : name, '', 'Apple Music 링크에서 곡을 읽었어요.'), trackId: trackId || (segs[i] === 'song' ? id : null) };
+        }
+      } catch { /* 잘못된 링크 */ }
+      text = text.replace(urlMatch[0], '').trim();
+      if (!text) return song('', '', '이 링크에서는 곡 정보를 읽을 수 없어요. 제목을 넣거나 스크린샷을 올려 주세요.');
+    }
+    // 「앨범」「アルバム」「album」이라는 말이 있으면 앨범으로 찾기
+    const ALBUM_WORD = /\s*(?:アルバム|album|앨범|\bEP\b)\s*/i;
+    if (ALBUM_WORD.test(text)) {
+      const p = parse(text.replace(ALBUM_WORD, ' ').trim());
+      if (p && p.kind === 'song') return { kind: 'album', title: p.title, artist: p.artist, reason: '「앨범」이라는 말이 있어서 앨범으로 찾을게요.' };
+    }
+    const lines = text.split('\n').map((s) => s.replace(/\s+/g, ' ').trim()).filter((s) => s && !JUNK.some((r) => r.test(s)));
+    if (!lines.length) return null;
+    if (lines.length >= 2) {
+      const looksLyrics = lines.length >= 3 && lines.every((l) => JP.test(l) && l.length >= 6);
+      if (looksLyrics) return { kind: 'phrase', phrase: lines.reduce((a, b) => (b.length > a.length ? b : a)), reason: '여러 줄의 가사로 보여요.' };
+      return song(lines[0], lines[1].split(/\s+[—–-]\s+/)[0], '첫 줄은 제목, 둘째 줄은 가수로 읽었어요.');
+    }
+    const s = lines[0];
+    let m;
+    if (KR.test(s) && !JP.test(s)) return { kind: 'lookup', query: s, reason: '한국어로 적혀 있어서 일본어 원제부터 찾아볼게요.' };
+    if ((m = s.match(/^(.*?)\s*[「『"“](.+?)[」』"”]/))) return song(m[2], cleanTitle(m[1]), m[1].trim() ? '「」 안은 제목, 앞은 가수로 읽었어요.' : '「」 안을 제목으로 읽었어요.');
+    if ((m = s.match(/^(.+?)\s+-\s+song(?:\s+and\s+lyrics)?\s+by\s+(.+)$/i))) return song(m[1], m[2], 'Spotify 형식으로 읽었어요.');
+    if ((m = s.match(/^(.+?)\s+by\s+(.+)$/i))) return song(m[1], m[2], '「제목 by 가수」 형식으로 읽었어요.');
+    if ((m = s.match(/^(.+?)\s*[\/／]\s*(.+)$/))) return song(m[1], m[2], '「제목 / 가수」 형식으로 읽었어요.');
+    if ((m = s.match(/^(.+?)\s+[-–—~〜]\s+(.+)$/))) return song(m[2], m[1], '「가수 - 제목」 형식으로 읽었어요. 반대라면 ⇅를 누르세요.');
+    const parts = s.split(' ');
+    const len = s.replace(/\s/g, '').length;
+    const kana = (s.match(/[぀-ゟ]/g) || []).length;
+    if (JP.test(s) && (len >= 16 || parts.length >= 3 || (len >= 10 && kana / len >= 0.5))) {
+      return { kind: 'phrase', phrase: s, reason: '문장처럼 길어서 가사 한 구절로 봤어요.' };
+    }
+    if (parts.length === 2) return song(parts[0], parts[1], '앞은 제목, 뒤는 가수로 읽었어요. 반대라면 ⇅를 누르세요.');
+    return song(s, '', '곡 제목으로 봤어요.');
+  }
+
+  /* =====================================================
+     2. 비슷한 글자 비교 (탁점·OCR 오인식에 강하게)
+     ===================================================== */
+  // OCR이 자주 헷갈리는 글자를 같은 글자로 취급
+  const CONFUSE = { '口': 'ロ', '力': 'カ', '工': 'エ', '二': 'ニ', '一': 'ー', '八': 'ハ', '夕': 'タ', '卜': 'ト', '〇': 'o', '0': 'o', '|': 'l', '1': 'l' };
+  const SMALL = { 'ぁ': 'あ', 'ぃ': 'い', 'ぅ': 'う', 'ぇ': 'え', 'ぉ': 'お', 'っ': 'つ', 'ゃ': 'や', 'ゅ': 'ゆ', 'ょ': 'よ', 'ゎ': 'わ' };
+  function fuzzyKey(s, stripParens = true) {
+    s = (s || '').normalize('NFKC').toLowerCase();
+    if (stripParens) s = s.replace(/[(（\[【].*?[)）\]】]/g, '');
+    s = s.normalize('NFD').replace(/[゙゚]/g, '').normalize('NFC');     // 탁점·반탁점 제거: ご→こ, ぱ→は
+    s = [...s].map((c) => CONFUSE[c] ?? c).join('');
+    s = s.replace(/[ァ-ヶ]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0x60)); // 가타카나→히라가나
+    s = s.replace(/[ぁぃぅぇぉっゃゅょゎ]/g, (c) => SMALL[c]);
+    return s.replace(/[\s\p{P}\p{S}]/gu, '');
+  }
+  function lev(a, b) {
+    a = [...a]; b = [...b];
+    const d = Array.from({ length: b.length + 1 }, (_, i) => i);
+    for (let i = 1; i <= a.length; i++) {
+      let prev = d[0]; d[0] = i;
+      for (let j = 1; j <= b.length; j++) {
+        const tmp = d[j];
+        d[j] = Math.min(d[j] + 1, d[j - 1] + 1, prev + (a[i - 1] === b[j - 1] ? 0 : 1));
+        prev = tmp;
+      }
+    }
+    return d[b.length];
+  }
+  function sim(a, b) {
+    const x = fuzzyKey(a), y = fuzzyKey(b);
+    if (!x || !y) return 0;
+    if (x === y) return 1;
+    let s = 1 - lev(x, y) / Math.max([...x].length, [...y].length);
+    if (x.length >= 2 && y.length >= 2 && (x.includes(y) || y.includes(x))) s = Math.max(s, 0.85);
+    return s;
+  }
+  function artistSim(want, got) {
+    if (!want) return 1;
+    const inner = (got.match(/[(（]([^)）]+)[)）]/g) || []).map((p) => p.slice(1, -1));
+    const parts = [got, ...inner, ...got.split(/\s*(?:[,、&×x]|feat\.?|ft\.?)\s*/i)];
+    return Math.max(...parts.map((p) => sim(want, p)), fuzzyKey(got, false).includes(fuzzyKey(want)) ? 0.9 : 0);
+  }
+  const isLive = (s) => /live|ライブ|演奏会|tour|ツアー|session|ver\.|remix|instrumental|inst\.|カラオケ|karaoke/i.test(s || '');
+
+  /* =====================================================
+     3. 곡 찾기 & 가사 가져오기 (iTunes 검색 + LRCLIB)
+     ===================================================== */
+  async function getJSON(u, ms = 12000) {
+    const ctl = new AbortController();
+    const t = setTimeout(() => ctl.abort(), ms);
+    try {
+      const r = await fetch(u, { signal: ctl.signal });
+      if (!r.ok) throw new Error('HTTP ' + r.status);
+      return await r.json();
+    } finally { clearTimeout(t); }
+  }
+  const itunes = (term, limit = 25, country = 'jp') =>
+    getJSON(`https://itunes.apple.com/search?term=${enc(term)}&country=${country}&entity=song&limit=${limit}`).then((j) => j.results || []);
+  const lrclib = (params) => getJSON('https://lrclib.net/api/search?' + new URLSearchParams(params));
+  const bigArt = (u) => (u ? u.replace(/\/\d+x\d+bb\./, '/600x600bb.') : '');
+
+  async function resolveSong(title, artist) {
+    const both = [title, artist].filter(Boolean).join(' ');
+    const jobs = [
+      itunes(both, 25),
+      artist ? itunes(artist, 200) : Promise.resolve([]),   // 가수의 곡 목록에서 비슷한 제목 찾기
+      lrclib(artist ? { track_name: title, artist_name: artist } : { track_name: title }),
+      lrclib({ q: both }),
+    ];
+    if (artist) jobs.push(lrclib({ q: artist }));
+    const settled = await Promise.allSettled(jobs);
+    if (settled.every((r) => r.status === 'rejected')) throw new Error('network');
+    const res = settled.map((r) => (r.status === 'fulfilled' ? r.value : []));
+
+    const pool = [];
+    for (const x of [...res[0], ...res[1]]) if (x.trackName) pool.push({ title: x.trackName, artist: x.artistName, album: x.collectionName, albumId: x.collectionId, art: bigArt(x.artworkUrl100), dur: (x.trackTimeMillis || 0) / 1000 });
+    for (const x of res.slice(2).flat()) if (x && x.trackName) pool.push({ title: x.trackName, artist: x.artistName, album: x.albumName, dur: x.duration, lrc: x });
+
+    // 같은 곡끼리 묶고 점수 매기기
+    const groups = new Map();
+    for (const c of pool) {
+      let score = artist ? 0.62 * sim(title, c.title) + 0.38 * artistSim(artist, c.artist) : sim(title, c.title);
+      if (isLive(c.title) || isLive(c.album)) score -= 0.04;
+      const k = fuzzyKey(c.title) + '|' + fuzzyKey(c.artist);
+      let g = groups.get(k);
+      if (!g) { g = { key: k, score: -1, rep: null, art: '', dur: 0, lrcs: [] }; groups.set(k, g); }
+      if (score > g.score) { g.score = score; g.rep = c; }
+      if (c.art && (!g.art || (g.artLive && !isLive(c.album)))) { g.art = c.art; g.artLive = isLive(c.album); } // 라이브 앨범보다 원래 앨범 아트 우선
+      if (c.dur && !c.lrc && !g.dur) g.dur = c.dur;
+      if (c.lrc) g.lrcs.push(c.lrc);
+    }
+    // 대표 제목은 iTunes(공식 표기)를 우선
+    for (const g of groups.values()) {
+      const official = pool.find((c) => !c.lrc && fuzzyKey(c.title) + '|' + fuzzyKey(c.artist) === g.key && !isLive(c.title));
+      if (official) g.rep = { ...g.rep, title: official.title, artist: official.artist, album: official.album, albumId: official.albumId };
+    }
+    const ranked = [...groups.values()].filter((g) => g.score > 0.3).sort((a, b) => b.score - a.score);
+    const cands = ranked.slice(0, 8).map((g) => ({ title: g.rep.title, artist: g.rep.artist, album: g.rep.album, art: g.art }));
+    if (!ranked.length || ranked[0].score < 0.5) return { status: 'notfound', candidates: cands };
+
+    const best = ranked[0];
+    const rec = await lyricsFor(best);
+    return {
+      status: rec ? 'found' : 'nolyrics',
+      song: { title: best.rep.title, artist: best.rep.artist, album: best.rep.album, albumId: best.rep.albumId, art: best.art },
+      lyrics: rec ? rec.plainLyrics : '',
+      lrcAlbum: rec ? rec.albumName : '',
+      candidates: cands.slice(1),
+    };
+  }
+
+  async function lyricsFor(g) {
+    const t = g.rep.title, a = g.rep.artist;
+    const usable = (list) => list.filter((r) => r.plainLyrics && !r.instrumental && sim(t, r.trackName) >= 0.8 && artistSim(a, r.artistName) >= 0.6);
+    let recs = usable(g.lrcs);
+    if (!recs.length) recs = usable(await lrclib({ track_name: t, artist_name: a }).catch(() => []));
+    if (!recs.length) recs = usable(await lrclib({ q: `${t} ${a}` }).catch(() => []));
+    if (!recs.length) return null;
+    recs.sort((x, y) => {
+      const lx = isLive(x.albumName) || isLive(x.trackName), ly = isLive(y.albumName) || isLive(y.trackName);
+      if (lx !== ly) return lx ? 1 : -1;
+      if (g.dur) return Math.abs(x.duration - g.dur) - Math.abs(y.duration - g.dur);
+      return 0;
+    });
+    return recs[0];
+  }
+
+  /* ---------- 앨범: iTunes 앨범 검색 + 수록곡 목록 ---------- */
+  const itunesAlbums = (term) =>
+    getJSON(`https://itunes.apple.com/search?term=${enc(term)}&country=jp&entity=album&limit=25`).then((j) => j.results || []);
+  const itunesLookup = (id) =>
+    getJSON(`https://itunes.apple.com/lookup?id=${enc(id)}&entity=song&country=jp&limit=200`).then((j) => j.results || []);
+  const albumName = (s) => (s || '').replace(/\s*-\s*(EP|Single)$/i, '');
+  // iTunes 앨범 검색은 앨범 이름을 로마자(Shukusai)로 주기도 해서, 곡 검색 결과의 일본어 앨범 이름(祝祭)도 같이 씀
+  const jpNames = new Map();
+  const albumTitle = (x) => albumName(jpNames.get(x.collectionId) || x.collectionName);
+  const albumCard = (x) => ({ title: albumTitle(x), artist: x.artistName, art: bigArt(x.artworkUrl100), albumId: x.collectionId, isAlbum: true });
+
+  async function resolveAlbum(title, artist, albumId) {
+    let id = albumId, score = 1, others = [];
+    if (!id) {
+      const both = [title, artist].filter(Boolean).join(' ');
+      const [a1, a2, s1] = await Promise.all([
+        itunesAlbums(both), artist ? itunesAlbums(artist) : Promise.resolve([]), itunes(both, 50).catch(() => []),
+      ]);
+      const fromSongs = [];
+      for (const s of s1) {
+        if (!s.collectionId || jpNames.has(s.collectionId)) continue;
+        jpNames.set(s.collectionId, s.collectionName);
+        fromSongs.push({ collectionId: s.collectionId, collectionName: s.collectionName, artistName: s.collectionArtistName || s.artistName, artworkUrl100: s.artworkUrl100 });
+      }
+      const seen = new Map();
+      [...a1, ...a2, ...fromSongs].forEach((x) => {
+        if (seen.has(x.collectionId)) return;
+        const names = [x.collectionName, jpNames.get(x.collectionId)].filter(Boolean).map(albumName);
+        const ts = Math.max(...names.map((n) => sim(title, n)));
+        let sc = artist ? 0.62 * ts + 0.38 * artistSim(artist, x.artistName) : ts;
+        const rank = a1.findIndex((y) => y.collectionId === x.collectionId);
+        if (rank === 0) sc += 0.05; else if (rank === 1) sc += 0.02;   // iTunes가 맨 위에 둔 앨범을 살짝 우대
+        if (isLive(x.collectionName)) sc -= 0.04;
+        seen.set(x.collectionId, { x, sc });
+      });
+      const ranked = [...seen.values()].sort((a, b) => b.sc - a.sc);
+      others = ranked.slice(1, 8).filter((r) => r.sc > 0.35).map((r) => albumCard(r.x));
+      if (!ranked.length || ranked[0].sc < 0.5) return { status: 'notfound', candidates: others, score: ranked[0]?.sc || 0 };
+      id = ranked[0].x.collectionId; score = ranked[0].sc;
+    }
+    const rows = await itunesLookup(id);
+    const col = rows.find((r) => r.wrapperType === 'collection');
+    if (!col) return { status: 'notfound', candidates: others, score: 0 };
+    const rawTracks = rows.filter((r) => r.wrapperType === 'track' && r.kind === 'song')
+      .sort((a, b) => (a.discNumber - b.discNumber) || (a.trackNumber - b.trackNumber));
+    const tracks = rawTracks.map((t) => ({ no: t.trackNumber, disc: t.discNumber, title: t.trackName, artist: t.artistName, dur: (t.trackTimeMillis || 0) / 1000 }));
+    const name = albumName(rawTracks[0]?.collectionName || col.collectionName); // 수록곡 쪽 이름이 일본어 표기
+    return {
+      status: 'album', score, candidates: others, tracks,
+      album: { id: col.collectionId, name, artist: col.artistName, art: bigArt(col.artworkUrl100), year: (col.releaseDate || '').slice(0, 4), count: col.trackCount },
+    };
+  }
+
+  // 한국어 제목 → 위키백과 언어 링크로 일본어 원제 찾기
+  async function resolveKorean(q) {
+    const u = `https://ko.wikipedia.org/w/api.php?action=query&format=json&origin=*&generator=search&gsrsearch=${enc(q)}&gsrlimit=8&prop=langlinks&lllang=ja&lllimit=max`;
+    const j = await getJSON(u);
+    const strip = (s) => s.replace(/\s*[(（].*?[)）]\s*/g, '').trim();
+    const qk = q.replace(/\s/g, '');
+    const pages = Object.values(j.query?.pages || {})
+      .sort((a, b) => a.index - b.index)
+      .map((p) => ({ ko: strip(p.title), ja: p.langlinks?.[0]?.['*'] ? strip(p.langlinks[0]['*']) : '' }))
+      .filter((p) => p.ja && qk.includes(p.ko.replace(/\s/g, '')));
+    if (!pages.length) return { status: 'notfound', candidates: [], note: '위키백과에서 이 제목의 일본어 원제를 찾지 못했어요.' };
+    pages.sort((a, b) => b.ko.length - a.ko.length);
+    const title = pages[0].ja;
+    const artist = pages[1] ? pages[1].ja : '';
+    let r = await resolveSong(title, artist);
+    if (r.status === 'notfound' && artist) r = await resolveSong(title, '');
+    r.koNote = `「${pages[0].ko}」의 원제는 「${title}」${artist ? `, 가수는 ${artist}` : ''}예요.`;
+    return r;
+  }
+
+  /* =====================================================
+     4. 화면
+     ===================================================== */
+  let state = null;   // 입력을 해석한 결과
+  let result = null;  // 찾은 곡과 가사
+  let seq = 0;
+
+  function hue(s) { let h = 0; for (const c of s || '♪') h = (h * 31 + c.codePointAt(0)) >>> 0; return h % 360; }
+  const genBg = (seed) => { const h = hue(seed); return `linear-gradient(140deg,hsl(${h} 78% 64%),hsl(${(h + 50) % 360} 70% 42%))`; };
+  const mainText = (st) => !st ? '' : (st.kind === 'song' || st.kind === 'album') ? st.title : st.kind === 'phrase' ? st.phrase : st.query;
+  const KIND_LABEL = { song: '노래', album: '앨범', phrase: '가사 구절', lookup: '원제 찾기' };
+  const resultArt = () => result?.album?.art || result?.song?.art || '';
+
+  function paintArt(el, artUrl, seed) {
+    if (artUrl) { el.style.background = `#ddd url("${artUrl}") center/cover`; el.textContent = ''; el.classList.remove('gen'); }
+    else { el.style.background = genBg(seed); el.textContent = [...(seed || '♪')][0]; el.classList.add('gen'); }
+  }
+
+  function renderNow() {
+    const box = $('#now');
+    if (!state) { box.hidden = true; return; }
+    box.hidden = false;
+    let fields;
+    if (state.kind === 'song' || state.kind === 'album') {
+      fields = `<input class="field big jp" data-k="title" value="${esc(state.title)}" placeholder="${state.kind === 'album' ? '앨범 이름' : '제목'}">
+                <input class="field mid jp" data-k="artist" value="${esc(state.artist)}" placeholder="가수 (모르면 비워 두세요)">`;
+    } else if (state.kind === 'phrase') {
+      fields = `<input class="field big jp" data-k="phrase" value="${esc(state.phrase)}">`;
+    } else {
+      fields = `<input class="field big" data-k="query" value="${esc(state.query)}">`;
+    }
+    box.innerHTML = `
+      <div class="art jp" id="art"></div>
+      <div>
+        <div class="kind">${KIND_LABEL[state.kind]}</div>
+        ${fields}
+        <p class="reason">${esc(state.reason || '')}</p>
+        ${state.fixNote ? `<span class="fixnote jp">✎ ${esc(state.fixNote)}</span>` : ''}
+        <div class="actions">
+          <span class="act-slot" id="act-slot"></span>
+          ${(state.kind === 'song' || state.kind === 'album') ? '<button class="btn" type="button" id="swap">⇅ 제목·가수 바꾸기</button>' : ''}
+          <div class="seg" role="group" aria-label="종류">
+            ${['song', 'album', 'phrase', 'lookup'].map((k) => `<button type="button" data-kind="${k}" class="${state.kind === k ? 'on' : ''}">${KIND_LABEL[k]}</button>`).join('')}
+          </div>
+        </div>
+      </div>`;
+    paintArt($('#art'), resultArt(), mainText(state));
+    renderActions();
+
+    let t;
+    box.querySelectorAll('.field[data-k]').forEach((inp) => inp.addEventListener('input', () => {
+      state[inp.dataset.k] = inp.value;
+      state.fixNote = ''; state.albumId = null; state.trackId = null;
+      clearTimeout(t); t = setTimeout(() => search(false), 600);
+    }));
+    $('#swap')?.addEventListener('click', () => {
+      [state.title, state.artist] = [state.artist, state.title];
+      state.reason = '제목과 가수를 바꿨어요.'; state.fixNote = ''; state.albumId = null; state.trackId = null;
+      renderNow(); search(false);
+    });
+    box.querySelectorAll('[data-kind]').forEach((b) => b.addEventListener('click', () => setKind(b.dataset.kind)));
+  }
+
+  function setKind(k) {
+    const hasPair = state.kind === 'song' || state.kind === 'album';
+    const text = hasPair ? [state.title, state.artist].filter(Boolean).join(' ') : mainText(state);
+    if (k === 'song' && state.kind !== 'song') state = hasPair ? song(state.title, state.artist, '곡으로 바꿨어요.') : song(text, '', '곡 제목으로 바꿨어요.');
+    if (k === 'album' && state.kind !== 'album') state = { kind: 'album', title: hasPair ? state.title : text, artist: hasPair ? state.artist : '', reason: '앨범으로 바꿨어요.' };
+    if (k === 'phrase') state = { kind: 'phrase', phrase: text, reason: '가사 한 구절로 바꿨어요.' };
+    if (k === 'lookup') state = { kind: 'lookup', query: text, reason: '원제 찾기로 바꿨어요.' };
+    renderNow(); search(false);
+  }
+
+  function renderResult() {
+    const sec = $('#lyrics'), out = $('#lyrics-out'), tools = $('#lyrics-tools'), meta = $('#lyrics-meta');
+    $('#intro').hidden = !!state;
+    $('#fav-shelf').hidden = !!state || !loadFavs().length;
+    sec.hidden = !result;
+    tools.hidden = true; meta.textContent = '';
+    $('#copybar').hidden = true; $('#tx-status').hidden = true; $('#review').hidden = true;
+    $('#lyrics-h').textContent = result?.status === 'album' ? '수록곡' : '가사';
+    if (result) {
+      if (result.status === 'loading') {
+        out.innerHTML = `<div class="state"><span class="spinner"></span>곡을 확인하고 가사를 불러오는 중…<div class="skeleton" style="width:72%"></div><div class="skeleton" style="width:58%"></div><div class="skeleton" style="width:66%"></div></div>`;
+      } else if (result.status === 'found') {
+        meta.textContent = [result.song.title, result.song.artist, result.song.album].filter(Boolean).join(' · ');
+        tools.hidden = false;
+        $('#copybar').hidden = false;
+        renderStudy();
+      } else if (result.status === 'album') {
+        renderAlbum();
+      } else if (result.status === 'nolyrics') {
+        meta.textContent = [result.song.title, result.song.artist].filter(Boolean).join(' · ');
+        out.innerHTML = `<div class="state"><b>곡은 찾았지만 공개 가사 데이터베이스에 이 곡의 가사가 아직 없어요.</b><br>
+          아래 「다른 후보」에 같은 곡의 다른 버전이 있으면 눌러 보세요.
+          ${fallbackLink(result.song.title, result.song.artist)}</div>`;
+      } else if (result.status === 'phrase') {
+        out.innerHTML = `<div class="state"><b>가사 한 구절만으로는 곡을 찾을 수 없어요.</b><br>
+          무료 공개 가사 데이터베이스가 가사 본문 검색을 지원하지 않아서예요. 제목이나 가수를 알면 그걸로 검색해 주세요.
+          <br><a href="https://www.google.com/search?q=${enc('"' + state.phrase + '" 歌詞')}" target="_blank" rel="noopener noreferrer">구글에서 이 구절이 나오는 곡 찾기 ↗</a></div>`;
+      } else if (result.status === 'notfound') {
+        out.innerHTML = `<div class="state"><b>${state?.kind === 'album' ? '이 앨범을' : '이 곡을'} 찾지 못했어요.</b><br>
+          ${esc(result.note || '제목이나 가수 표기를 확인해 보세요. 스크린샷이라면 틀린 글자를 위 칸에서 고쳐 주세요.')}
+          ${state?.kind === 'song' ? fallbackLink(state.title, state.artist) : ''}</div>`;
+      } else if (result.status === 'error') {
+        out.innerHTML = `<div class="state"><b>가사 정보를 불러오지 못했어요.</b><br>인터넷 연결을 확인하고 다시 시도해 주세요.</div>`;
+      }
+    }
+    // 다른 후보
+    const cands = (result && result.candidates) || [];
+    $('#cands-wrap').hidden = !cands.length;
+    $('#cands').innerHTML = cands.map((c, i) => `
+      <button class="cand" type="button" data-c="${i}">
+        <div class="cover" style="background:${c.art ? `#ddd url('${esc(c.art)}') center/cover` : genBg(c.title)}">${c.art ? '' : esc([...c.title][0] || '♪')}</div>
+        <b class="jp">${esc(c.title)}</b><span class="jp">${esc(c.artist)}</span>
+      </button>`).join('');
+    $('#cands').querySelectorAll('[data-c]').forEach((b) => b.addEventListener('click', () => {
+      const c = cands[b.dataset.c];
+      state = c.isAlbum
+        ? { kind: 'album', title: c.title, artist: c.artist, albumId: c.albumId, reason: '후보에서 고른 앨범이에요.' }
+        : song(c.title, c.artist, '후보에서 고른 곡이에요.');
+      renderNow(); search(false);
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }));
+    if (state) { paintArt($('#art'), resultArt(), mainText(state)); renderActions(); }
+    renderPlayer();
+  }
+
+  /* ---------- 앨범 수록곡 목록 ---------- */
+  const fmtDur = (s) => (s ? `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, '0')}` : '');
+  function renderAlbum() {
+    const a = result.album, tracks = result.tracks;
+    $('#lyrics-meta').textContent = [a.name, a.artist, a.year && `${a.year}년`, `${tracks.length}곡`].filter(Boolean).join(' · ');
+    const multiDisc = new Set(tracks.map((t) => t.disc)).size > 1;
+    let lastDisc = null;
+    $('#lyrics-out').innerHTML = `<div class="tracks">${tracks.map((t, i) => {
+      const disc = multiDisc && t.disc !== lastDisc ? `<div class="disc">디스크 ${t.disc}</div>` : '';
+      lastDisc = t.disc;
+      return `${disc}<button class="track" type="button" data-t="${i}">
+        <span class="tno">${t.no}</span>
+        <span class="tt jp">${esc(t.title)}${t.artist !== a.artist ? `<small>${esc(t.artist)}</small>` : ''}</span>
+        <span class="tly" id="tly-${i}"><span class="spinner sm"></span></span>
+        <span class="tdur">${fmtDur(t.dur)}</span>
+      </button>`;
+    }).join('')}</div><div class="credit">곡을 누르면 가사와 번역 화면으로 넘어가요. 「가사 있음」은 공개 가사 데이터베이스에 가사가 있는 곡이에요.</div>`;
+    $('#lyrics-out').querySelectorAll('[data-t]').forEach((b) => b.addEventListener('click', () => {
+      const t = tracks[b.dataset.t];
+      state = { ...song(t.title, t.artist, `앨범 「${a.name}」의 ${t.no}번 곡이에요.`), albumId: a.id };
+      renderNow(); search(false);
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }));
+    checkAlbumLyrics(result);
+  }
+  // 수록곡마다 가사가 있는지 미리 확인 (한 번에 3곡씩)
+  async function checkAlbumLyrics(r) {
+    let next = 0;
+    const worker = async () => {
+      while (next < r.tracks.length && result === r) {
+        const i = next++, t = r.tracks[i];
+        let ok = false;
+        try {
+          const list = await lrclib({ track_name: t.title, artist_name: t.artist });
+          ok = list.some((x) => x.plainLyrics && !x.instrumental && sim(t.title, x.trackName) >= 0.8);
+        } catch { /* 확인 실패는 표시만 생략 */ }
+        if (result !== r) return;
+        const el = document.getElementById('tly-' + i);
+        if (el) el.innerHTML = ok ? '<span class="has">가사 있음</span>' : '<span class="no">가사 없음</span>';
+      }
+    };
+    await Promise.all([worker(), worker(), worker()]);
+  }
+
+  /* ---------- 곡 카드의 버튼: 즐겨찾기, 수록 앨범 보기 ---------- */
+  function renderActions() {
+    const slot = $('#act-slot'); if (!slot) return;
+    const f = currentFav();
+    const albumId = result?.status !== 'album' ? result?.song?.albumId : null;
+    slot.innerHTML = `${f ? `<button class="btn fav${isFav(f) ? ' on' : ''}" type="button" id="fav-btn">${isFav(f) ? '★ 즐겨찾기됨' : '☆ 즐겨찾기'}</button>` : ''}
+      ${albumId ? `<button class="btn" type="button" id="open-album">💿 수록 앨범 보기</button>` : ''}`;
+    $('#fav-btn')?.addEventListener('click', () => { toggleFav(currentFav()); renderActions(); });
+    $('#open-album')?.addEventListener('click', () => {
+      state = { kind: 'album', title: result.song.album ? albumName(result.song.album) : '', artist: result.song.artist, albumId, reason: `「${result.song.title}」이 실린 앨범이에요.` };
+      renderNow(); search(false);
+    });
+  }
+
+  function fallbackLink(title, artist) {
+    const q = [title, artist].filter(Boolean).join(' ');
+    return `<br><a href="https://www.uta-net.com/search/?Aselect=2&Keyword=${enc(title)}&Bselect=3" target="_blank" rel="noopener noreferrer">歌ネット에서 직접 찾아보기 ↗</a>`;
+  }
+
+  function renderPlayer() {
+    const p = $('#player');
+    const s = result?.song || (result?.album ? { title: result.album.name, artist: result.album.artist, art: result.album.art } : null);
+    if (!s) { p.hidden = true; return; }
+    p.hidden = false;
+    paintArt($('#p-art'), s.art, s.title);
+    $('#p-title').textContent = s.title;
+    $('#p-sub').textContent = s.artist || '';
+    $('#p-go').hidden = result.status !== 'found';
+  }
+  $('#p-go').addEventListener('click', () => $('#lyrics').scrollIntoView({ behavior: 'smooth', block: 'start' }));
+
+  /* ---------- 검색 실행 ---------- */
+  async function search(autoFix) {
+    const my = ++seq;
+    if (!state || !mainText(state).trim()) { result = null; renderResult(); return; }
+    if (state.kind === 'phrase') { result = { status: 'phrase' }; renderResult(); return; }
+    result = { status: 'loading' }; renderResult();
+    try {
+      // Apple Music 곡 링크: 곡 번호로 정확한 제목·가수를 먼저 알아냄
+      if (state.kind === 'song' && state.trackId) {
+        const t = (await itunesLookup(state.trackId)).find((x) => x.wrapperType === 'track');
+        if (t) { state.title = t.trackName; state.artist = t.artistName; state.albumId = t.collectionId; }
+        state.trackId = null; renderNow();
+      }
+      let r;
+      if (state.kind === 'album') r = await resolveAlbum(state.title.trim(), state.artist.trim(), state.albumId);
+      else if (state.kind === 'lookup') r = await resolveKorean(state.query);
+      else {
+        r = await resolveSong(state.title.trim(), state.artist.trim());
+        // 같은 이름의 곡이 없고 앨범이 확실히 있으면 앨범으로 보여 줌
+        if (r.status === 'notfound' && autoFix) {
+          const a = await resolveAlbum(state.title.trim(), state.artist.trim());
+          if (a.status === 'album' && a.score >= 0.75) {
+            r = a;
+            state = { kind: 'album', title: a.album.name, artist: a.album.artist, albumId: a.album.id, reason: '같은 이름의 곡은 없고 앨범이 있어서 앨범으로 보여 드려요.' };
+          }
+        }
+      }
+      if (my !== seq) return;
+      result = r;
+      if (r.status === 'album') {
+        state = { ...state, title: r.album.name, artist: r.album.artist, albumId: r.album.id };
+        renderNow();
+      }
+      if (r.song) {
+        if (state.kind === 'lookup') {
+          state = { ...song(r.song.title, r.song.artist, r.koNote), fixNote: '' };
+        } else {
+          const typed = state.title, got = r.song.title;
+          const same = (a, b) => a.normalize('NFKC').replace(/\s/g, '') === b.normalize('NFKC').replace(/\s/g, '');
+          if (autoFix && !same(typed, got)) {
+            state.fixNote = `「${typed}」→「${got}」로 바로잡았어요`;
+            state.title = got;
+            if (r.song.artist && (!state.artist || artistSim(state.artist, r.song.artist) < 1)) state.artist = r.song.artist;
+          }
+        }
+        renderNow();
+        saveHistory();
+      }
+      renderResult();
+    } catch (e) {
+      if (my !== seq) return;
+      result = { status: 'error' }; renderResult();
+    }
+  }
+
+  /* =====================================================
+     5. 입력 처리
+     ===================================================== */
+  const q = $('#q');
+  function autosize() { q.style.height = 'auto'; q.style.height = Math.min(q.scrollHeight, 180) + 'px'; }
+  let timer;
+  // API 키처럼 생긴 글은 외부 검색으로 보내지 않음
+  const looksLikeSecret = (s) => {
+    const t = s.trim();
+    return /^sk-ant-/i.test(t) || /^sk-[A-Za-z0-9_-]{20,}$/.test(t)
+      || /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}(:fx)?$/i.test(t);
+  };
+  function runFromInput(autoFix = true) {
+    if (looksLikeSecret(q.value)) {
+      q.value = ''; state = null; result = null; seq++;
+      autosize(); $('#clear').hidden = true; renderNow(); renderResult();
+      toast('API 키처럼 보여서 검색하지 않았어요. 「API 키 설정」에 넣어 주세요');
+      openKeys();
+      return;
+    }
+    state = parse(q.value);
+    autosize();
+    $('#clear').hidden = !q.value;
+    renderNow();
+    search(autoFix);
+  }
+  q.addEventListener('input', () => { clearTimeout(timer); timer = setTimeout(() => runFromInput(true), 700); autosize(); $('#clear').hidden = !q.value; });
+  q.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); clearTimeout(timer); runFromInput(true); }
+  });
+  $('#clear').addEventListener('click', () => {
+    q.value = ''; state = null; result = null; seq++;
+    $('#ocr').hidden = true; autosize(); $('#clear').hidden = true;
+    renderNow(); renderResult(); q.focus();
+  });
+
+  /* =====================================================
+     번역 공부: 원문 | 내 번역(DeepL 직역이 초안) + Claude 「어색한 곳 찾기」
+     ===================================================== */
+  // 두 가지로 열림: 바탕화면 바로가기(내 PC 서버) / GitHub Pages 같은 웹 주소
+  const LOCAL = /^(127.0.0.1|localhost):47615$/.test(location.host);
+  const WEB = location.protocol.startsWith('http') && !LOCAL;
+  const SERVER = LOCAL || WEB;   // 직역·리뷰를 쓸 수 있는지 (파일로 바로 열면 못 씀)
+  // 웹에서는 DeepL을 이 중계 Worker로 부름 (worker/deepl-proxy.js). 배포 후 주소를 넣음
+  const DEEPL_PROXY = (() => { try { return localStorage.getItem('lyrics-deepl-proxy'); } catch { return null; } })() || 'https://lyrics-deepl-proxy.wns8858.workers.dev';
+  const SDK_URL = 'https://cdn.jsdelivr.net/npm/@anthropic-ai/sdk@1.16.0/+esm';
+  const WEB_KEYS = 'lyrics-keys';
+  let keyStatus = { deepl: false, claude: false };
+  if (WEB) {
+    $('#k-desc').innerHTML = '키는 <b>이 브라우저에만</b> 저장되고, DeepL·Anthropic에 요청할 때만 쓰여요. 공용 PC에서는 다 쓴 뒤 키를 지워 주세요. 바꿀 때만 새 키를 넣으세요.';
+    document.querySelectorAll('[data-keyplace]').forEach((e) => (e.textContent = '두 API 키는 각자의 브라우저에만 저장돼요.'));
+  }
+  const webKeys = () => { try { return JSON.parse(localStorage.getItem(WEB_KEYS)) || {}; } catch { return {}; } };
+  let corePromise, sdkPromise;
+  async function webApi(path, body) {
+    const k = webKeys();
+    if (path === '/api/status') return { deepl: !!k.deepl, claude: !!k.anthropic };
+    if (path === '/api/keys') {
+      for (const name of ['deepl', 'anthropic']) {
+        if (body[name] === null) delete k[name];
+        else if (typeof body[name] === 'string' && body[name].trim()) k[name] = body[name].trim();
+      }
+      try { localStorage.setItem(WEB_KEYS, JSON.stringify(k)); } catch { throw new Error('이 브라우저에는 키를 저장할 수 없어요.'); }
+      return { deepl: !!k.deepl, claude: !!k.anthropic };
+    }
+    const core = await (corePromise ||= import('./review-core.mjs'));
+    if (path === '/api/translate') {
+      if (!DEEPL_PROXY) throw new Error('DeepL 중계 서버 주소가 아직 설정되지 않았어요.');
+      return { lines: await core.deeplTranslate(k.deepl, body.lines, DEEPL_PROXY) };
+    }
+    if (path === '/api/review') {
+      const m = await (sdkPromise ||= import(SDK_URL)).catch(() => { sdkPromise = null; throw new Error('Claude 도구를 불러오지 못했어요. 인터넷 연결을 확인해 주세요.'); });
+      return core.claudeReview(m.default || m.Anthropic, k.anthropic, body, { dangerouslyAllowBrowser: true });
+    }
+    throw new Error('not found');
+  }
+  let notes = null;      // { mt: [], draft: [] } — 가사 줄 번호에 맞춤
+  let notesKey = '';
+
+  async function api(path, body) {
+    if (WEB) return webApi(path, body);
+    const r = await fetch(path, body === undefined ? {} : {
+      method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Lyrics-App': '1' }, body: JSON.stringify(body),
+    });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(j.error || `오류 (${r.status})`);
+    return j;
+  }
+  async function refreshKeyStatus() {
+    if (!SERVER) return;
+    try { const s = await api('/api/status'); keyStatus = { deepl: s.deepl, claude: s.claude }; } catch { /* 서버 꺼짐 */ }
+    updateKeyUI();
+  }
+  // 키가 빠져 있으면 설정 버튼에 주황 점 + 안내 띠 표시
+  function updateKeyUI() {
+    const missing = SERVER && !(keyStatus.deepl && keyStatus.claude);
+    document.querySelectorAll('[data-key-dot]').forEach((d) => (d.hidden = !missing));
+    $('#keybanner').hidden = !missing;
+  }
+  if (LOCAL) setInterval(refreshKeyStatus, 5 * 60 * 1000); // 페이지가 열려 있는 동안 서버가 꺼지지 않게
+
+  const lyricLines = () => (result?.lyrics || '').split('\n');
+  function loadNotes() {
+    notesKey = 'lyrics-notes:' + fuzzyKey(result.song.title) + '|' + fuzzyKey(result.song.artist);
+    let n = null;
+    try { n = JSON.parse(localStorage.getItem(notesKey)); } catch { /* 없음 */ }
+    const len = lyricLines().length;
+    if (!n || !Array.isArray(n.draft) || n.draft.length !== len) n = { mt: Array(len).fill(''), draft: Array(len).fill('') };
+    notes = n;
+  }
+  let saveT;
+  function saveNotes() {
+    clearTimeout(saveT);
+    saveT = setTimeout(() => { try { localStorage.setItem(notesKey, JSON.stringify(notes)); } catch { /* 저장 불가 */ } }, 300);
+  }
+  function txStatus(msg, err = false) {
+    const el = $('#tx-status'); el.hidden = !msg; el.textContent = msg || ''; el.classList.toggle('err', err);
+  }
+  const grow = (t) => { t.style.height = 'auto'; t.style.height = t.scrollHeight + 'px'; };
+  const mtHint = (i) => notes.mt[i] && notes.mt[i] !== notes.draft[i]
+    ? `직역: ${esc(notes.mt[i])} <button type="button" data-revert="${i}">직역으로 되돌리기</button>` : '';
+
+  function renderStudy() {
+    loadNotes();
+    const lines = lyricLines();
+    $('#lyrics-out').innerHTML = `<div class="study"><div class="study-head"><span>原文</span><span>내 번역 (눌러서 고치기)</span></div><div class="study-body">${lines.map((l, i) => l.trim()
+      ? `<div class="row" id="row-${i}">
+           <div class="orig jp">${esc(l)}</div>
+           <div class="mine"><textarea class="draft" rows="1" data-i="${i}" placeholder="내 번역">${esc(notes.draft[i] || '')}</textarea>
+             <div class="mt" id="mt-${i}">${mtHint(i)}</div></div>
+         </div>`
+      : '<div class="gap"></div>').join('')}</div></div>
+      <div class="credit">가사 출처: LRCLIB (공개 가사 데이터베이스) · 직역: DeepL · 내 번역은 이 브라우저에 자동 저장돼요.</div>`;
+    $('#lyrics-out').querySelectorAll('.draft').forEach((t) => {
+      grow(t);
+      t.addEventListener('input', () => {
+        const i = +t.dataset.i; notes.draft[i] = t.value; grow(t);
+        $('#mt-' + i).innerHTML = mtHint(i); saveNotes();
+      });
+    });
+    requestAnimationFrame(() => $('#lyrics-out').querySelectorAll('.draft').forEach(grow));
+
+    if (!SERVER) { txStatus('자동 직역과 「어색한 곳 찾기」는 바탕화면 「가사 찾기」 바로가기로 열었을 때만 쓸 수 있어요.'); return; }
+    refreshKeyStatus().then(() => {
+      if (!keyStatus.deepl) txStatus('⚙에서 DeepL API 키를 넣으면 자동으로 직역해 드려요. 지금은 직접 번역을 적을 수 있어요.');
+      else if (notes.mt.every((m) => !m)) runMT(false);
+    });
+  }
+  $('#lyrics-out').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-revert]'); if (!b) return;
+    const i = +b.dataset.revert; notes.draft[i] = notes.mt[i];
+    const t = document.querySelector(`.draft[data-i="${i}"]`); t.value = notes.draft[i]; grow(t);
+    $('#mt-' + i).innerHTML = ''; saveNotes();
+  });
+
+  async function runMT(force) {
+    if (!notes) return;
+    if (!keyStatus.deepl) { openKeys(); return; }
+    const edited = notes.draft.some((d, i) => d && d !== notes.mt[i]);
+    if (force && edited && !confirm('직접 고친 번역이 직역으로 덮어써져요. 계속할까요?')) return;
+    txStatus('DeepL로 직역하는 중…');
+    try {
+      const { lines } = await api('/api/translate', { lines: lyricLines() });
+      lines.forEach((m, i) => {
+        if (force || !notes.draft[i] || notes.draft[i] === notes.mt[i]) notes.draft[i] = m;
+        notes.mt[i] = m;
+      });
+      saveNotes(); renderStudyKeepNotes();
+      txStatus('직역을 내 번역 칸에 넣었어요. 자연스럽게 고친 뒤 「어색한 곳 찾기」를 눌러 보세요.');
+    } catch (err) { txStatus(err.message, true); }
+  }
+  function renderStudyKeepNotes() {
+    document.querySelectorAll('.draft').forEach((t) => { const i = +t.dataset.i; t.value = notes.draft[i] || ''; grow(t); $('#mt-' + i).innerHTML = mtHint(i); });
+  }
+  $('#btn-mt').addEventListener('click', () => (SERVER ? runMT(true) : txStatus('바탕화면 「가사 찾기」 바로가기로 열어야 쓸 수 있어요.', true)));
+
+  // Claude: 가장 어색한 몇 군데만 짧게 제안
+  $('#btn-review').addEventListener('click', async () => {
+    if (!SERVER) { txStatus('바탕화면 「가사 찾기」 바로가기로 열어야 쓸 수 있어요.', true); return; }
+    if (!notes || notes.draft.every((d) => !d.trim())) { txStatus('먼저 내 번역 칸을 채워 주세요.', true); return; }
+    await refreshKeyStatus();
+    if (!keyStatus.claude) { openKeys(); return; }
+    const box = $('#review');
+    box.hidden = false;
+    box.innerHTML = '<div class="state"><span class="spinner"></span>Claude가 어색한 곳을 찾는 중… (10~30초)</div>';
+    try {
+      const r = await api('/api/review', { title: result.song.title, artist: result.song.artist, original: lyricLines(), draft: notes.draft });
+      renderReview(r);
+    } catch (err) {
+      box.innerHTML = `<div class="state"><b>제안을 받지 못했어요.</b><br>${esc(err.message)}</div>`;
+    }
+  });
+
+  function renderReview(r) {
+    const box = $('#review');
+    const lines = lyricLines();
+    const visibleNo = (idx) => lines.slice(0, idx + 1).filter((l) => l.trim()).length; // 빈 줄을 뺀 줄 번호
+    if (!r.suggestions.length) {
+      box.innerHTML = `<div class="state"><b>크게 어색한 곳은 찾지 못했어요.</b>${r.overall ? '<br>' + esc(r.overall) : ''}</div>`;
+      return;
+    }
+    box.innerHTML = `<div class="rv-top">
+        <div class="overall">${r.overall ? '💬 ' + esc(r.overall) : `제안 ${r.suggestions.length}개`}</div>
+        <div class="rv-top-btns">
+          <button class="btn" type="button" id="rv-undo" hidden>되돌리기</button>
+          <button class="btn primary" type="button" id="rv-all">모두 적용</button>
+        </div>
+      </div>
+      <div class="review-list">${r.suggestions.map((s, k) => `
+        <div class="rv" data-k="${k}">
+          <div class="rv-head" data-go="${s.line - 1}"><span class="no">${visibleNo(s.line - 1)}번째 줄</span><span class="find jp">${esc(s.find)}</span></div>
+          <div class="rv-reason">${esc(s.reason)}</div>
+          <div class="rv-opts">${s.replacements.map((rep, j) => `<button type="button" data-apply="${k}:${j}">→ ${esc(rep)}</button>`).join('')}
+            <button type="button" class="skip" data-skip="${k}">무시</button></div>
+        </div>`).join('')}</div>`;
+    const flash = (i) => { const row = $('#row-' + i); if (!row) return; row.classList.add('hl'); setTimeout(() => row.classList.remove('hl'), 1400); };
+    box.querySelectorAll('[data-go]').forEach((h) => h.addEventListener('click', () => {
+      const i = +h.dataset.go; $('#row-' + i)?.scrollIntoView({ behavior: 'smooth', block: 'center' }); flash(i);
+    }));
+    box.querySelectorAll('.rv').forEach((c) => {
+      const s = r.suggestions[c.dataset.k];
+      c.addEventListener('mouseenter', () => $('#row-' + (s.line - 1))?.classList.add('hl'));
+      c.addEventListener('mouseleave', () => $('#row-' + (s.line - 1))?.classList.remove('hl'));
+    });
+    box.querySelectorAll('[data-apply]').forEach((b) => b.addEventListener('click', () => {
+      const [k, j] = b.dataset.apply.split(':').map(Number);
+      const s = r.suggestions[k], i = s.line - 1;
+      if (!notes.draft[i].includes(s.find)) { toast('그 표현이 이미 바뀌어서 적용할 수 없어요'); return; }
+      notes.draft[i] = notes.draft[i].replace(s.find, s.replacements[j]);
+      saveNotes(); renderStudyKeepNotes(); flash(i);
+      b.closest('.rv').classList.add('done');
+      toast('적용했어요');
+    }));
+    box.querySelectorAll('[data-skip]').forEach((b) => b.addEventListener('click', () => b.closest('.rv').classList.add('done')));
+
+    // 모두 적용: 아직 처리하지 않은 제안마다 첫 번째 표현으로 바꿈 (되돌리기 가능)
+    let snapshot = null;
+    $('#rv-all').addEventListener('click', () => {
+      snapshot = [...notes.draft];
+      let n = 0;
+      box.querySelectorAll('.rv').forEach((c) => {
+        if (c.classList.contains('done')) return;
+        const s = r.suggestions[c.dataset.k], i = s.line - 1;
+        if (notes.draft[i].includes(s.find)) { notes.draft[i] = notes.draft[i].replace(s.find, s.replacements[0]); n++; flash(i); }
+        c.classList.add('done');
+      });
+      saveNotes(); renderStudyKeepNotes();
+      $('#rv-all').hidden = true; $('#rv-undo').hidden = !n;
+      toast(n ? `${n}곳을 가사에 적용했어요` : '적용할 곳이 없어요');
+    });
+    $('#rv-undo').addEventListener('click', () => {
+      if (!snapshot) return;
+      notes.draft = snapshot; snapshot = null;
+      saveNotes(); renderStudyKeepNotes();
+      box.querySelectorAll('.rv').forEach((c) => c.classList.remove('done'));
+      $('#rv-undo').hidden = true; $('#rv-all').hidden = false;
+      toast('적용 전으로 되돌렸어요');
+    });
+  }
+
+  /* ---------- API 키 설정 ---------- */
+  async function openKeys() {
+    if (!SERVER) { toast('바탕화면 「가사 찾기」 바로가기로 열어야 키를 설정할 수 있어요'); return; }
+    await refreshKeyStatus();
+    const st = (el, ok) => { el.textContent = ok ? '· 저장됨' : '· 없음'; el.classList.toggle('ok', ok); };
+    st($('#k-deepl-st'), keyStatus.deepl); st($('#k-claude-st'), keyStatus.claude);
+    $('#k-deepl').value = ''; $('#k-claude').value = '';
+    $('#keys-modal').hidden = false;
+  }
+  document.querySelectorAll('[data-open-keys]').forEach((b) => b.addEventListener('click', openKeys));
+  $('#k-cancel').addEventListener('click', () => ($('#keys-modal').hidden = true));
+  $('#keys-modal').addEventListener('click', (e) => { if (e.target.id === 'keys-modal') $('#keys-modal').hidden = true; });
+  $('#k-save').addEventListener('click', async () => {
+    try {
+      const s = await api('/api/keys', { deepl: $('#k-deepl').value, anthropic: $('#k-claude').value });
+      keyStatus = { deepl: s.deepl, claude: s.claude };
+      updateKeyUI();
+      $('#keys-modal').hidden = true; toast('키를 저장했어요');
+      if (notes && keyStatus.deepl && notes.mt.every((m) => !m)) runMT(false);
+    } catch (err) { toast(err.message); }
+  });
+
+  /* ---------- 복사 ---------- */
+  function toast(msg) {
+    const t = $('#toast'); t.textContent = msg; t.hidden = false;
+    clearTimeout(toast.t); toast.t = setTimeout(() => (t.hidden = true), 1600);
+  }
+  async function copyText(text) {
+    try { await navigator.clipboard.writeText(text); }
+    catch {
+      const ta = document.createElement('textarea'); ta.value = text; document.body.appendChild(ta);
+      ta.select(); document.execCommand('copy'); ta.remove();
+    }
+  }
+  $('#copybar').addEventListener('click', async (e) => {
+    const b = e.target.closest('[data-copy]'); if (!b || !notes) return;
+    const lines = lyricLines();
+    const text = b.dataset.copy === 'orig' ? lines.join('\n')
+      : b.dataset.copy === 'mine' ? lines.map((l, i) => (l.trim() ? notes.draft[i] || '' : '')).join('\n')
+      : lines.map((l, i) => (l.trim() ? `${l}\n${notes.draft[i] || ''}` : '')).join('\n');
+    await copyText(text);
+    toast({ orig: '원문을', mine: '내 번역을', both: '원문과 내 번역을' }[b.dataset.copy] + ' 복사했어요');
+  });
+
+  /* =====================================================
+     6. 스크린샷 글자 인식 (Tesseract.js)
+     ===================================================== */
+  let tessPromise, workerPromise;
+  function loadTesseract() {
+    return tessPromise ||= new Promise((res, rej) => {
+      const s = document.createElement('script');
+      s.src = 'https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js';
+      s.onload = res;
+      s.onerror = () => { tessPromise = null; rej(new Error('글자 인식 엔진을 불러오지 못했어요. 인터넷 연결을 확인해 주세요.')); };
+      document.head.appendChild(s);
+    });
+  }
+  let passLabel = '';
+  function ocrStatus(msg, p) {
+    $('#ocr').hidden = false;
+    $('#ocr-msg').textContent = msg;
+    $('#ocr-bar').style.width = Math.round((p || 0) * 100) + '%';
+  }
+  async function getWorker() {
+    await loadTesseract();
+    return workerPromise ||= Tesseract.createWorker('jpn+eng', 1, {
+      logger: (m) => {
+        if (m.status === 'recognizing text') ocrStatus(`글자 읽는 중… ${passLabel}`, m.progress);
+        else ocrStatus('글자 인식 엔진 준비 중… (처음 한 번만 조금 걸려요)', m.progress);
+      },
+    });
+  }
+
+  // 한 장의 스크린샷을 여러 방식으로 손봐서(배율·이진화) 각각 인식해 보고 가장 자신 있는 결과를 고름
+  function makeVariant(img, scale, mode) {
+    const w = Math.round(img.width * scale), h = Math.round(img.height * scale);
+    const c = document.createElement('canvas'); c.width = w; c.height = h;
+    const g = c.getContext('2d', { willReadFrequently: true });
+    g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high';
+    g.drawImage(img, 0, 0, w, h);
+    const d = g.getImageData(0, 0, w, h), p = d.data;
+    const gray = new Float32Array(w * h);
+    let sum = 0;
+    for (let i = 0, j = 0; i < p.length; i += 4, j++) { const y = 0.299 * p[i] + 0.587 * p[i + 1] + 0.114 * p[i + 2]; gray[j] = y; sum += y; }
+    const dark = sum / gray.length < 128;                          // 어두운 배경이면 반전 → 흰 바탕에 검은 글씨
+    let lo = 255, hi = 0;
+    for (let j = 0; j < gray.length; j++) { if (dark) gray[j] = 255 - gray[j]; lo = Math.min(lo, gray[j]); hi = Math.max(hi, gray[j]); }
+    const range = Math.max(1, hi - lo);
+    for (let j = 0; j < gray.length; j++) gray[j] = ((gray[j] - lo) / range) * 255; // 대비 최대로
+    // 샤프닝: 확대하면서 뭉개진 탁점 같은 작은 점의 윤곽을 살림
+    const sharp = new Float32Array(gray.length);
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      const k = y * w + x;
+      if (x === 0 || y === 0 || x === w - 1 || y === h - 1) { sharp[k] = gray[k]; continue; }
+      sharp[k] = Math.max(0, Math.min(255, 5 * gray[k] - gray[k - 1] - gray[k + 1] - gray[k - w] - gray[k + w]));
+    }
+    let thr = -1;
+    if (mode === 'otsu') {                                          // 오츠 이진화: 글자/배경을 자동으로 가르는 기준값
+      const hist = new Array(256).fill(0);
+      for (const v of sharp) hist[v | 0]++;
+      let sumAll = 0; for (let i = 0; i < 256; i++) sumAll += i * hist[i];
+      let wB = 0, sumB = 0, best = 0;
+      for (let t = 0; t < 256; t++) {
+        wB += hist[t]; if (!wB) continue;
+        const wF = sharp.length - wB; if (!wF) break;
+        sumB += t * hist[t];
+        const mB = sumB / wB, mF = (sumAll - sumB) / wF;
+        const between = wB * wF * (mB - mF) ** 2;
+        if (between > best) { best = between; thr = t; }
+      }
+    }
+    for (let i = 0, j = 0; i < p.length; i += 4, j++) {
+      const v = thr >= 0 ? (sharp[j] > thr ? 255 : 0) : sharp[j];
+      p[i] = p[i + 1] = p[i + 2] = v; p[i + 3] = 255;
+    }
+    g.putImageData(d, 0, 0);
+    const pad = 40;
+    const out = document.createElement('canvas'); out.width = w + pad * 2; out.height = h + pad * 2;
+    const og = out.getContext('2d');
+    og.fillStyle = '#fff'; og.fillRect(0, 0, out.width, out.height);
+    og.drawImage(c, pad, pad);
+    return out;
+  }
+
+  function tidyJapanese(s) {
+    const J = '[\\u3040-\\u30ff\\u3400-\\u9fff\\uff66-\\uff9fー]';
+    return s.replace(new RegExp(`(${J})\\s+(?=${J})`, 'g'), '$1').replace(/[|｜]/g, '').trim();
+  }
+
+  async function handleImage(file) {
+    if (!file || !file.type.startsWith('image/')) return;
+    $('#ocr-img').src = URL.createObjectURL(file);
+    ocrStatus('스크린샷을 읽을 준비 중…', 0);
+    try {
+      const worker = await getWorker();
+      const img = await createImageBitmap(file);
+      const small = img.height < 300;
+      const maxScale = 2400 / Math.max(img.width, img.height);
+      // 작은 이미지: 여러 배율 × (이진화/회색조)로 시도. 큰 이미지: 한두 번만.
+      const plan = small
+        ? [[3, 'otsu'], [5, 'otsu'], [8, 'otsu'], [5, 'gray']]
+        : [[1.5, 'otsu'], [1.5, 'gray']];
+      const variants = plan.map(([s, m]) => [Math.max(1, Math.min(s, maxScale)), m]);
+      await worker.setParameters({ tessedit_pageseg_mode: small ? '6' : '3' }); // 작은 조각은 '한 덩어리 글' 모드
+      let best = null;
+      for (let i = 0; i < variants.length; i++) {
+        passLabel = `(${i + 1}/${variants.length})`;
+        const [s, m] = variants[i];
+        const { data } = await worker.recognize(makeVariant(img, s, m));
+        let lines = (data.lines && data.lines.length) ? data.lines.filter((l) => l.confidence > 30).map((l) => l.text) : data.text.split('\n');
+        lines = lines.map(tidyJapanese).filter(Boolean);
+        const conf = data.confidence || 0;
+        if (lines.length && (!best || conf > best.conf)) best = { lines, conf };
+      }
+      passLabel = '';
+      if (!best) { ocrStatus('글자를 찾지 못했어요. 제목 부분만 잘라서 다시 올려 보세요.', 1); return; }
+      q.value = best.lines.join('\n');
+      ocrStatus(`다 읽었어요 (인식 신뢰도 ${Math.round(best.conf)}%). 곡 목록과 맞춰서 틀린 글자를 바로잡는 중…`, 1);
+      state = parse(q.value);
+      if (state) state.reason = '스크린샷에서 읽었어요. ' + (state.reason || '');
+      autosize(); $('#clear').hidden = false;
+      renderNow();
+      await search(true);
+      ocrStatus(`다 읽었어요 (인식 신뢰도 ${Math.round(best.conf)}%).`, 1);
+    } catch (err) {
+      ocrStatus(err.message || '글자 인식 중 문제가 생겼어요.', 0);
+    }
+  }
+
+  $('#pick').addEventListener('click', () => $('#file').click());
+  $('#file').addEventListener('change', (e) => { handleImage(e.target.files[0]); e.target.value = ''; });
+  document.addEventListener('paste', (e) => {
+    // 검색창이 아닌 다른 입력칸(API 키, 내 번역, 곡 카드 등)에서는 원래대로 그 칸에 붙여넣기
+    const editable = e.target.closest?.('input, textarea, [contenteditable="true"]');
+    if ((editable && editable !== q) || !$('#keys-modal').hidden) return;
+    const items = [...(e.clipboardData?.items || [])];
+    const imgItem = items.find((i) => i.type.startsWith('image/'));
+    if (imgItem) { e.preventDefault(); handleImage(imgItem.getAsFile()); return; }
+    if (document.activeElement !== q) {
+      const text = e.clipboardData?.getData('text');
+      if (text) { e.preventDefault(); q.value = text; runFromInput(true); }
+    } else {
+      setTimeout(() => { clearTimeout(timer); runFromInput(true); }, 0);
+    }
+  });
+  let dragDepth = 0;
+  window.addEventListener('dragenter', (e) => { if ([...e.dataTransfer.types].includes('Files')) { dragDepth++; $('#drop').hidden = false; } });
+  window.addEventListener('dragleave', () => { if (--dragDepth <= 0) { dragDepth = 0; $('#drop').hidden = true; } });
+  window.addEventListener('dragover', (e) => e.preventDefault());
+  window.addEventListener('drop', (e) => {
+    e.preventDefault(); dragDepth = 0; $('#drop').hidden = true;
+    const f = [...e.dataTransfer.files].find((x) => x.type.startsWith('image/'));
+    if (f) handleImage(f);
+    else { const t = e.dataTransfer.getData('text'); if (t) { q.value = t; runFromInput(true); } }
+  });
+
+  /* =====================================================
+     7. 최근 검색 & 예시
+     ===================================================== */
+  function loadHistory() { try { return JSON.parse(localStorage.getItem(HISTORY_KEY)) || []; } catch { return []; } }
+  function saveHistory() {
+    if (!result?.song) return;
+    try {
+      const e = { title: result.song.title, artist: result.song.artist, art: result.song.art || '' };
+      const k = fuzzyKey(e.title) + '|' + fuzzyKey(e.artist);
+      const list = loadHistory().filter((x) => fuzzyKey(x.title) + '|' + fuzzyKey(x.artist) !== k);
+      list.unshift(e);
+      localStorage.setItem(HISTORY_KEY, JSON.stringify(list.slice(0, 12)));
+    } catch { /* 저장할 수 없는 환경이면 무시 */ }
+    drawHistory();
+  }
+  function restore(e) {
+    q.value = [e.title, e.artist].filter(Boolean).join('\n');
+    state = song(e.title, e.artist, '최근 검색에서 불러왔어요.');
+    autosize(); $('#clear').hidden = false;
+    renderNow(); search(false);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+  function drawHistory() {
+    const list = loadHistory();
+    $('#side-history').innerHTML = list.length
+      ? list.map((e, i) => `<button class="side-item" type="button" data-h="${i}"><span class="ico">♪</span><span class="t jp">${esc(e.title)}${e.artist ? ' · ' + esc(e.artist) : ''}</span></button>`).join('')
+      : '<div class="side-empty">아직 없어요</div>';
+    $('#recent').hidden = !list.length;
+    $('#recent-list').innerHTML = list.map((e, i) => `<button class="ex" type="button" data-h="${i}"><small>노래</small><pre class="jp">${esc(e.title)}${e.artist ? '\n' + esc(e.artist) : ''}</pre></button>`).join('');
+    document.querySelectorAll('[data-h]').forEach((b) => b.addEventListener('click', () => restore(list[b.dataset.h])));
+  }
+  $('#clear-history').addEventListener('click', () => { try { localStorage.removeItem(HISTORY_KEY); } catch {} drawHistory(); });
+
+  /* =====================================================
+     즐겨찾기 (곡·앨범)
+     ===================================================== */
+  const FAV_KEY = 'lyrics-favs';
+  function loadFavs() { try { return JSON.parse(localStorage.getItem(FAV_KEY)) || []; } catch { return []; } }
+  const favId = (f) => f.type === 'album' ? 'album|' + f.albumId : 'song|' + fuzzyKey(f.title) + '|' + fuzzyKey(f.artist);
+  function currentFav() {
+    if (result?.status === 'album') { const a = result.album; return { type: 'album', title: a.name, artist: a.artist, art: a.art, albumId: a.id }; }
+    if (result?.song) { const s = result.song; return { type: 'song', title: s.title, artist: s.artist, art: s.art || '' }; }
+    return null;
+  }
+  const isFav = (f) => !!f && loadFavs().some((x) => favId(x) === favId(f));
+  function toggleFav(f) {
+    if (!f) return;
+    let list = loadFavs();
+    const on = list.some((x) => favId(x) === favId(f));
+    list = on ? list.filter((x) => favId(x) !== favId(f)) : [f, ...list];
+    try { localStorage.setItem(FAV_KEY, JSON.stringify(list)); } catch { /* 저장 불가 */ }
+    toast(on ? '즐겨찾기에서 뺐어요' : '즐겨찾기에 넣었어요');
+    drawFavs();
+  }
+  function openFav(f) {
+    q.value = [f.title, f.artist].filter(Boolean).join('\n');
+    state = f.type === 'album'
+      ? { kind: 'album', title: f.title, artist: f.artist, albumId: f.albumId, reason: '즐겨찾기에서 불러온 앨범이에요.' }
+      : song(f.title, f.artist, '즐겨찾기에서 불러왔어요.');
+    autosize(); $('#clear').hidden = false;
+    renderNow(); search(false);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+  function drawFavs() {
+    const list = loadFavs();
+    $('#side-favs').innerHTML = list.length
+      ? list.map((f, i) => `<button class="side-item" type="button" data-f="${i}"><span class="ico">${f.type === 'album' ? '💿' : '★'}</span><span class="t jp">${esc(f.title)}${f.artist ? ' · ' + esc(f.artist) : ''}</span></button>`).join('')
+      : '<div class="side-empty">곡 카드의 ☆를 눌러 추가</div>';
+    $('#fav-shelf').hidden = !list.length;
+    $('#fav-list').innerHTML = list.map((f, i) => `
+      <button class="cand" type="button" data-f="${i}">
+        <div class="cover" style="background:${f.art ? `#ddd url('${esc(f.art)}') center/cover` : genBg(f.title)}">${f.art ? '' : esc([...f.title][0] || '♪')}</div>
+        <b class="jp">${f.type === 'album' ? '💿 ' : ''}${esc(f.title)}</b><span class="jp">${esc(f.artist)}</span>
+      </button>`).join('');
+    document.querySelectorAll('[data-f]').forEach((b) => b.addEventListener('click', () => openFav(list[b.dataset.f])));
+  }
+  $('#nav-search').addEventListener('click', () => { window.scrollTo({ top: 0, behavior: 'smooth' }); q.focus(); });
+
+  const EXAMPLES = [
+    { label: '앱 화면 복사 (제목 + 가수)', text: 'ごあいさつ\nカネコアヤノ' },
+    { label: '탁점이 빠진 경우', text: 'こあいさつ\nカネコアヤノ' },
+    { label: '유튜브 제목', text: 'YOASOBI「夜に駆ける」Official Music Video' },
+    { label: '한국어 제목', text: '밤을 달리다 요아소비' },
+    { label: '앨범', text: '祝祭 カネコアヤノ アルバム' },
+  ];
+  $('#examples').innerHTML = EXAMPLES.map((x, i) => `<button class="ex" type="button" data-ex="${i}"><small>${esc(x.label)}</small><pre class="jp">${esc(x.text)}</pre></button>`).join('');
+  document.querySelectorAll('[data-ex]').forEach((b) => b.addEventListener('click', () => { q.value = EXAMPLES[b.dataset.ex].text; runFromInput(true); }));
+
+  drawHistory();
+  drawFavs();
+  renderNow();
+  renderResult();
+  refreshKeyStatus();
+  q.focus();
+})();
+</script>
+</body>
+</html>
