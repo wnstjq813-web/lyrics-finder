@@ -1,7 +1,8 @@
 // 직역(DeepL)과 「어색한 곳 찾기」(Claude) — 내 PC 서버(server.mjs)와 GitHub Pages 페이지가 함께 쓰는 부분
 // Anthropic SDK는 부르는 쪽에서 넘겨 줌 (서버: npm 패키지, 페이지: jsDelivr)
 
-export const MAX_SUGGESTIONS = 5;
+export const MAX_SUGGESTIONS = 5;   // 한 번 검토에서
+export const REVIEW_ROUNDS = 3;     // 한 번 누르면 이만큼 이어서 검토 (앞 검토의 제안을 반영한 초안으로)
 
 export function httpError(status, message) { const e = new Error(message); e.status = status; return e; }
 
@@ -89,10 +90,39 @@ export function filterSuggestions(parsed, draft) {
   return { suggestions, overall: String(parsed.overall || '').slice(0, 200) };
 }
 
-export async function claudeReview(Anthropic, key, { title, artist, original, draft }, clientOptions = {}) {
+// 한 번 누르면 여러 번 누른 것처럼: 앞 검토의 첫 번째 제안을 반영한 초안으로 다시 검토해서 남은 곳을 더 찾음.
+// 돌려주는 제안은 모두 "내 원래 초안"에 그대로 있는 표현만 (적용 버튼이 원래 초안에 맞게 동작하도록)
+export async function claudeReview(Anthropic, key, { title, artist, original, draft }, clientOptions = {}, { rounds = REVIEW_ROUNDS, onProgress } = {}) {
   key = (key || '').trim();
   if (!key) throw httpError(400, 'Claude API 키가 없어요. ⚙ API 키 설정에서 넣어 주세요.');
   const client = new Anthropic({ apiKey: key, ...clientOptions });
+  const working = [...draft];
+  const all = [];
+  let overall = '';
+  for (let r = 0; r < rounds; r++) {
+    onProgress?.(r + 1, rounds, all.length);
+    const done = all.map((x) => `${x.line}번 줄 「${x.find}」`);
+    let res;
+    try {
+      res = await reviewOnce(Anthropic, client, { title, artist, original, draft: working, done });
+    } catch (e) {
+      if (r === 0) throw e;
+      break;   // 앞에서 받은 제안은 살림
+    }
+    if (res.overall) overall = res.overall;
+    const fresh = res.suggestions.filter((x) =>
+      (draft[x.line - 1] || '').includes(x.find) &&   // 원래 초안에 그대로 있는 표현만
+      !all.some((y) => y.line === x.line && (y.find.includes(x.find) || x.find.includes(y.find))));
+    if (!fresh.length) break;   // 더 고칠 곳이 없으면 멈춤
+    for (const x of fresh) {
+      all.push(x);
+      working[x.line - 1] = working[x.line - 1].replace(x.find, x.replacements[0]);
+    }
+  }
+  return { suggestions: all, overall };
+}
+
+async function reviewOnce(Anthropic, client, { title, artist, original, draft, done }) {
 
   const numbered = original
     .map((o, i) => (o.trim() ? `${i + 1}. 原文: ${o}\n   번역: ${draft[i] || '(비어 있음)'}` : null))
@@ -110,7 +140,7 @@ export async function claudeReview(Anthropic, key, { title, artist, original, dr
       fallbacks: 'default',
       messages: [{
         role: 'user',
-        content: `곡: ${title || '(제목 모름)'} / ${artist || '(가수 모름)'}\n\n줄 번호별 원문과 내 번역 초안입니다. 가장 어색한 곳 몇 군데만 짚어 주세요.\n\n${numbered}`,
+        content: `곡: ${title || '(제목 모름)'} / ${artist || '(가수 모름)'}\n\n줄 번호별 원문과 내 번역 초안입니다. 가장 어색한 곳 몇 군데만 짚어 주세요.${done.length ? `\n\n이미 고친 곳(다시 짚지 마세요): ${done.join(', ')}` : ''}\n\n${numbered}`,
       }],
     });
   } catch (e) {

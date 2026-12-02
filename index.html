@@ -12,8 +12,11 @@
   :root {
     --bg: #ffffff;
     --sidebar: #f6f6f8;
-    --card: #f2f2f4;
-    --card-hover: #e9e9ed;
+    --card: rgba(118,118,128,.10);
+    --card-hover: rgba(118,118,128,.17);
+    --pane: rgba(255,255,255,.62);
+    --pane-line: rgba(255,255,255,.75);
+    --blur: saturate(180%) blur(22px);
     --line: rgba(0,0,0,.08);
     --text: #1d1d1f;
     --muted: #6e6e73;
@@ -59,7 +62,8 @@
   .side-empty { color: var(--muted); font-size: .8rem; padding: 4px 8px; }
 
   /* ---------- 메인 ---------- */
-  main { min-width: 0; padding: 36px 44px 140px; max-width: 1040px; }
+  main { min-width: 0; padding: 0 0 140px; }
+  .wrap { max-width: 980px; margin: 0 auto; padding: 0 40px; }
   h1 { font-size: 2.1rem; font-weight: 800; margin: 0 0 18px; letter-spacing: -.02em; }
   h2 { font-size: 1.25rem; font-weight: 800; margin: 0; letter-spacing: -.015em; }
 
@@ -324,11 +328,87 @@
   footer { margin-top: 48px; color: var(--muted); font-size: .76rem; line-height: 1.6; }
   [hidden] { display: none !important; }
 
+  /* ---------- 유리 느낌 (Apple Music 웹 참고) ---------- */
+  body { background: #fbfbfd; }
+  body::before {   /* 뒤에 은은한 색 번짐 — 유리 요소가 비쳐 보이게 */
+    content: ""; position: fixed; inset: -10%; z-index: -1; pointer-events: none;
+    background:
+      radial-gradient(40% 35% at 18% 12%, rgba(250,45,72,.13), transparent 70%),
+      radial-gradient(38% 32% at 85% 8%, rgba(175,82,222,.12), transparent 70%),
+      radial-gradient(45% 40% at 70% 88%, rgba(10,132,255,.09), transparent 70%);
+  }
+  .sidebar { background: rgba(246,246,248,.55); backdrop-filter: var(--blur); -webkit-backdrop-filter: var(--blur); }
+  .topbar {
+    position: sticky; top: 0; z-index: 30; display: flex; align-items: center; justify-content: flex-end; gap: 12px;
+    padding: 12px 28px; background: rgba(251,251,253,.6); backdrop-filter: var(--blur); -webkit-backdrop-filter: var(--blur);
+    border-bottom: 1px solid var(--line);
+  }
+  .topbar-brand { display: none; align-items: center; gap: 8px; font-weight: 800; margin-right: auto; }
+  .topbar-brand .logo { width: 24px; height: 24px; border-radius: 6px; display: grid; place-items: center; background: linear-gradient(135deg, #fb5c74, #fa233b); color: #fff; font-size: .8rem; }
+  .head-btn { background: var(--pane); border-color: var(--pane-line); box-shadow: 0 1px 4px rgba(0,0,0,.06); }
+
+  .hero { text-align: center; padding: 44px 0 6px; }
+  .hero h1 { font-size: 2.3rem; margin: 0 0 8px; }
+  .hero-sub { margin: 0 auto 22px; color: var(--muted); font-size: .95rem; max-width: 34em; }
+  .hero .search, .hero .tip, .wrap > .keybanner, .wrap > .ocr { max-width: 680px; margin-left: auto; margin-right: auto; }
+  .hero .search { text-align: left; }
+  .hero .tip { text-align: center; }
+  .search {
+    background: var(--pane); border: 1px solid var(--pane-line); border-radius: 16px; padding: 11px 11px 11px 16px;
+    backdrop-filter: var(--blur); -webkit-backdrop-filter: var(--blur); box-shadow: 0 8px 28px rgba(0,0,0,.08);
+  }
+  .search:focus-within { background: rgba(255,255,255,.9); }
+  .pick-btn { background: rgba(255,255,255,.7); }
+
+  /* 곡 카드: 앨범 아트 색이 번진 유리판 */
+  .now {
+    position: relative; isolation: isolate; overflow: hidden; margin-top: 34px; padding: 26px;
+    border-radius: 22px; border: 1px solid var(--pane-line); box-shadow: 0 12px 40px rgba(0,0,0,.08);
+    grid-template-columns: 210px 1fr; align-items: center;
+  }
+  .now::before { content: ""; position: absolute; inset: -40px; z-index: -2; background: var(--amb, none); background-size: cover; background-position: center; filter: blur(60px) saturate(160%); opacity: .55; }
+  .now::after { content: ""; position: absolute; inset: 0; z-index: -1; background: linear-gradient(135deg, rgba(255,255,255,.72), rgba(255,255,255,.45)); }
+  .now .art { box-shadow: 0 14px 34px rgba(0,0,0,.22); }
+  .seg { background: rgba(118,118,128,.12); }
+  .now .btn:not(.primary) { background: rgba(255,255,255,.6); }
+
+  /* 섹션 머리와 카드 */
+  .shelf-head, .lyrics-head { border-top: 0; padding-top: 0; }
+  .shelf { margin-top: 44px; }
+  .lyrics { margin-top: 40px; }
+  #intro .shelf-head, #recent .shelf-head { justify-content: center; text-align: center; position: relative; }
+  #recent .shelf-head > button { position: absolute; right: 0; top: 2px; }
+  .ex, .state, .review {
+    background: var(--pane); border: 1px solid var(--pane-line);
+    backdrop-filter: var(--blur); -webkit-backdrop-filter: var(--blur); box-shadow: 0 4px 18px rgba(0,0,0,.05);
+  }
+  .ex { border-radius: 16px; transition: transform .15s, box-shadow .15s, background .15s; }
+  .ex:hover { background: rgba(255,255,255,.85); transform: translateY(-2px); box-shadow: 0 10px 26px rgba(0,0,0,.08); }
+  .review { border-radius: 16px; }
+  .rv { background: rgba(255,255,255,.8); }
+  .study { background: rgba(255,255,255,.5); border: 1px solid var(--pane-line); border-radius: 18px; padding: 10px 8px 14px; }
+  .study .row:hover { background: rgba(118,118,128,.07); }
+  .study-head { border-bottom-color: var(--line); padding-top: 6px; }
+  .subbar .chip, .copybar button { background: rgba(255,255,255,.7); }
+
+  .modal { background: rgba(0,0,0,.18); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); }
+  .sheet { background: rgba(255,255,255,.86); backdrop-filter: var(--blur); -webkit-backdrop-filter: var(--blur); border: 1px solid var(--pane-line); border-radius: 20px; }
+  .sheet input:not([type=checkbox]) { background: rgba(118,118,128,.08); }
+  .player { background: rgba(255,255,255,.66); border-color: var(--pane-line); border-radius: 18px; box-shadow: 0 12px 40px rgba(0,0,0,.14); }
+  .toast { backdrop-filter: var(--blur); -webkit-backdrop-filter: var(--blur); background: rgba(29,29,31,.78); }
+  footer { text-align: center; max-width: 720px; margin-left: auto; margin-right: auto; }
+
   @media (max-width: 760px) {
     .app { grid-template-columns: 1fr; }
     .sidebar { display: none; }
-    main { padding: 22px 16px 130px; }
-    h1 { font-size: 1.8rem; }
+    main { padding: 0 0 130px; }
+    .wrap { padding: 0 16px; }
+    .topbar { padding: 10px 16px; }
+    .topbar-brand { display: flex; }
+    .head-btn .hb-t { display: none; }
+    .hero { padding-top: 26px; }
+    .hero h1 { font-size: 1.7rem; }
+    .now { padding: 18px; border-radius: 18px; }
     .now { grid-template-columns: 1fr; gap: 16px; }
     .now .art { width: 62%; max-width: 240px; margin: 0 auto; }
     .field.big { font-size: 1.5rem; }
@@ -359,8 +439,8 @@
   </aside>
 
   <main>
-    <div class="page-head">
-      <h1>검색</h1>
+    <div class="topbar">
+      <div class="topbar-brand"><span class="logo">♪</span>가사 찾기</div>
       <div class="head-btns">
       <button class="head-btn" type="button" id="acct-head" hidden title="로그인·계정">
         <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg>
@@ -368,10 +448,14 @@
       </button>
       <button class="head-btn" type="button" data-open-keys title="DeepL·Claude API 키 넣기">
         <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="15" r="4"/><path d="m10.8 12.2 8.7-8.7M16.5 6.5l2.5 2.5M14 9l2 2"/></svg>
-        API 키 설정<span class="dot" data-key-dot hidden></span>
+        <span class="hb-t">API 키 설정</span><span class="dot" data-key-dot hidden></span>
       </button>
       </div>
     </div>
+    <div class="wrap">
+    <section class="hero">
+    <h1>어떤 노래를 찾으세요?</h1>
+    <p class="hero-sub">제목·가수·링크·스크린샷, 무엇이든 넣으면 가사와 번역 공부 화면을 열어 드려요.</p>
     <div class="search">
       <span class="mag"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg></span>
       <textarea id="q" rows="1" class="jp" placeholder="제목, 가수, 링크… 아무거나 붙여넣거나 스크린샷을 올리세요"></textarea>
@@ -382,7 +466,8 @@
       </button>
       <input type="file" id="file" accept="image/*" hidden>
     </div>
-    <p class="tip">스크린샷은 <kbd>Ctrl</kbd>+<kbd>V</kbd>로 붙여넣거나 화면에 끌어다 놓으세요. 곡을 알아내서 가사를 바로 아래에 보여 드려요.</p>
+    <p class="tip">스크린샷은 <kbd>Ctrl</kbd>+<kbd>V</kbd>로 붙여넣거나 화면에 끌어다 놓으세요.</p>
+    </section>
     <div class="keybanner" id="keybanner" hidden>
       <span>자동 직역과 「어색한 곳 찾기」를 쓰려면 <b>DeepL·Claude API 키</b>를 한 번만 넣어 주세요.</span>
       <button class="btn primary" type="button" data-open-keys>API 키 넣기</button>
@@ -439,6 +524,7 @@
       한국어 제목은 위키백과에서 일본어 원제를 찾아요. 스크린샷 글자 인식은 브라우저 안에서만 처리됩니다.
       가사 저작권은 각 권리자에게 있으니 개인 공부용으로만 써 주세요.
     </footer>
+    </div>
   </main>
 </div>
 
@@ -833,6 +919,7 @@
         </div>
       </div>`;
     paintArt($('#art'), resultArt(), mainText(state));
+    box.style.setProperty('--amb', $('#art').style.background);
     renderActions();
 
     let t;
@@ -1120,7 +1207,7 @@
     }
     if (path === '/api/review') {
       const m = await (sdkPromise ||= import(SDK_URL)).catch(() => { sdkPromise = null; throw new Error('Claude 도구를 불러오지 못했어요. 인터넷 연결을 확인해 주세요.'); });
-      return core.claudeReview(m.default || m.Anthropic, k.anthropic, body, { dangerouslyAllowBrowser: true });
+      return core.claudeReview(m.default || m.Anthropic, k.anthropic, body, { dangerouslyAllowBrowser: true }, { onProgress: body.onProgress });
     }
     throw new Error('not found');
   }
@@ -1236,9 +1323,12 @@
     if (!keyStatus.claude) { openKeys(); return; }
     const box = $('#review');
     box.hidden = false;
-    box.innerHTML = '<div class="state"><span class="spinner"></span>Claude가 어색한 곳을 찾는 중… (10~30초)</div>';
+    const wait = (msg) => (box.innerHTML = `<div class="state"><span class="spinner"></span>${msg}</div>`);
+    wait('Claude가 어색한 곳을 찾는 중… (30초~1분 반)');
+    // 한 번 누르면 여러 번 검토: 앞 검토의 제안을 반영한 초안으로 다시 보며 남은 곳을 더 찾아요
+    const onProgress = (r, n, found) => wait(`Claude가 어색한 곳을 찾는 중… ${r}/${n}번째 검토${found ? ` · 지금까지 ${found}곳` : ''}`);
     try {
-      const r = await api('/api/review', { title: result.song.title, artist: result.song.artist, original: lyricLines(), draft: notes.draft });
+      const r = await api('/api/review', { title: result.song.title, artist: result.song.artist, original: lyricLines(), draft: notes.draft, onProgress });
       renderReview(r);
     } catch (err) {
       box.innerHTML = `<div class="state"><b>제안을 받지 못했어요.</b><br>${esc(err.message)}</div>`;
