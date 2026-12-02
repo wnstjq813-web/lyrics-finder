@@ -1802,9 +1802,10 @@
      로그인 (Supabase: Google·카카오) & 기기 간 동기화
      - 저장: 즐겨찾기, 최근 검색, 곡별 "내 번역" 초안 (가사 원문과 API 키는 저장 안 함)
      ===================================================== */
-  const SUPABASE_URL = '';        // 예: https://abcd1234.supabase.co
-  const SUPABASE_ANON_KEY = '';   // 공개용 anon(publishable) 키 — RLS로 보호돼서 페이지에 넣어도 됨
-  const SB_SDK = 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/+esm';
+  const SUPABASE_URL = 'https://qymlkqdloglpddeyurhc.supabase.co';
+  const SUPABASE_ANON_KEY = 'sb_publishable_TO5ZOJ2m7bwWYwfF4StN9g_ndt7C4e3';   // 공개용 키 — RLS로 보호돼서 페이지에 넣어도 됨
+  const SB_SDK = 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.115.0/+esm';
+  const LOGIN_PROVIDERS = ['google'];   // 카카오 설정이 끝나면 'kakao' 추가
   const SYNC_FLAG = 'lyrics-sync-uid';   // 이 브라우저 데이터를 이미 계정에 합쳤는지
   let sb = null, user = null;
 
@@ -1828,6 +1829,7 @@
   async function initAuth() {
     if (!(WEB && SUPABASE_URL && SUPABASE_ANON_KEY)) return;   // 설정 전에는 계정 메뉴를 숨김
     $('#acct-label').hidden = false; $('#acct-btn').hidden = false;
+    document.querySelectorAll('[data-login]').forEach((b) => (b.hidden = !LOGIN_PROVIDERS.includes(b.dataset.login)));
     try {
       const { createClient } = await import(SB_SDK);
       sb = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, { auth: { flowType: 'pkce', persistSession: true, autoRefreshToken: true, detectSessionInUrl: true } });
