@@ -82,6 +82,8 @@
   .icon-btn:hover { background: var(--card-hover); color: var(--text); }
   .page-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 18px; }
   .page-head h1 { margin: 0; }
+  .head-btns { display: flex; gap: 8px; }
+  #acct-head-name { max-width: 9em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .head-btn, .pick-btn {
     display: inline-flex; align-items: center; gap: 7px; flex: none; cursor: pointer;
     border: 1px solid var(--line); background: #fff; color: var(--text);
@@ -357,10 +359,16 @@
   <main>
     <div class="page-head">
       <h1>검색</h1>
+      <div class="head-btns">
+      <button class="head-btn" type="button" id="acct-head" hidden title="로그인·계정">
+        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg>
+        <span id="acct-head-name">로그인</span>
+      </button>
       <button class="head-btn" type="button" data-open-keys title="DeepL·Claude API 키 넣기">
         <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="15" r="4"/><path d="m10.8 12.2 8.7-8.7M16.5 6.5l2.5 2.5M14 9l2 2"/></svg>
         API 키 설정<span class="dot" data-key-dot hidden></span>
       </button>
+      </div>
     </div>
     <div class="search">
       <span class="mag"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg></span>
@@ -1813,6 +1821,7 @@
   function setSyncMsg(msg, err = false) { const el = $('#acct-sync'); el.textContent = msg; el.classList.toggle('err', err); }
   function drawAccount() {
     $('#acct-name').textContent = user ? who() : '로그인';
+    $('#acct-head-name').textContent = user ? who() : '로그인';
     $('#acct-out').hidden = !!user; $('#acct-in').hidden = !user;
     if (user) $('#acct-who').textContent = who();
   }
@@ -1828,7 +1837,7 @@
 
   async function initAuth() {
     if (!(WEB && SUPABASE_URL && SUPABASE_ANON_KEY)) return;   // 설정 전에는 계정 메뉴를 숨김
-    $('#acct-label').hidden = false; $('#acct-btn').hidden = false;
+    $('#acct-label').hidden = false; $('#acct-btn').hidden = false; $('#acct-head').hidden = false;
     document.querySelectorAll('[data-login]').forEach((b) => (b.hidden = !LOGIN_PROVIDERS.includes(b.dataset.login)));
     try {
       const { createClient } = await import(SB_SDK);
@@ -1915,7 +1924,9 @@
     toast('다른 기기에서 고친 번역을 불러왔어요');
   }
 
-  $('#acct-btn').addEventListener('click', () => { drawAccount(); $('#acct-modal').hidden = false; });
+  const openAcct = () => { drawAccount(); $('#acct-modal').hidden = false; };
+  $('#acct-btn').addEventListener('click', openAcct);
+  $('#acct-head').addEventListener('click', openAcct);
   $('#acct-close').addEventListener('click', () => ($('#acct-modal').hidden = true));
   $('#acct-modal').addEventListener('click', (e) => { if (e.target.id === 'acct-modal') $('#acct-modal').hidden = true; });
   document.querySelectorAll('[data-login]').forEach((b) => b.addEventListener('click', async () => {
