@@ -214,6 +214,15 @@
   .study .row { display: grid; grid-template-columns: 1fr 1fr; gap: 28px; align-items: start; padding: 2px 10px; border-radius: 6px; transition: background .2s; }
   .study .row:hover { background: #f7f7f9; }
   .study .row.hl { background: #fff4d6; }
+  .study .row.now { background: var(--accent-soft); }
+  .study .row.now .orig { color: var(--accent); }
+  .study.syncing .orig { cursor: pointer; }
+  .syncbar { margin-top: 10px; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: .8rem; color: var(--muted); }
+  .syncbar .btn { padding: 6px 14px; font-size: .82rem; }
+  .sy-time { font-variant-numeric: tabular-nums; font-weight: 700; color: var(--text); min-width: 42px; text-align: center; }
+  .sy-adj { border: 1px solid var(--line); background: #fff; border-radius: 99px; padding: 5px 10px; cursor: pointer; font-size: .78rem; font-weight: 600; }
+  .sy-adj:hover { border-color: var(--accent); color: var(--accent); }
+  .sy-hint { flex-basis: 100%; font-size: .74rem; }
   .study .gap { height: 16px; }
   .study .orig { font-size: 1.02rem; font-weight: 600; line-height: 1.75; user-select: text; white-space: pre-wrap; }
   .draft {
@@ -251,6 +260,14 @@
   .sheet small { color: var(--muted); font-size: .76rem; }
   .kst { font-weight: 600; font-size: .76rem; color: var(--muted); }
   .kst.ok { color: #1a8f3c; }
+  .acct-box { display: grid; gap: 8px; }
+  .btn.login { width: 100%; justify-content: center; padding: 11px; font-size: .9rem; display: flex; gap: 8px; align-items: center; }
+  .btn.login.google { background: #fff; border: 1px solid var(--line); color: #1f1f1f; }
+  .btn.login.google b { color: #4285f4; font-weight: 900; }
+  .btn.login.kakao { background: #fee500; color: #191919; }
+  .btn.danger { color: #c4142e; }
+  .acct-actions { display: flex; gap: 8px; margin-top: 6px; }
+  #acct-sync.err { color: #c4142e; }
   .sheet-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 12px; }
   .toast {
     position: fixed; left: 50%; top: 22px; transform: translateX(-50%); z-index: 60;
@@ -309,6 +326,8 @@
     <div id="side-history"></div>
     <div class="side-label">즐겨찾기</div>
     <div id="side-favs"></div>
+    <div class="side-label" id="acct-label" hidden>계정</div>
+    <button class="side-item" type="button" id="acct-btn" hidden><span class="ico"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg></span><span class="t" id="acct-name">로그인</span></button>
     <div class="side-label">설정</div>
     <button class="side-item" type="button" data-open-keys><span class="ico"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="15" r="4"/><path d="m10.8 12.2 8.7-8.7M16.5 6.5l2.5 2.5M14 9l2 2"/></svg></span><span class="t">API 키 설정</span><span class="dot" data-key-dot hidden></span></button>
   </aside>
@@ -358,6 +377,14 @@
         <button type="button" data-copy="orig">원문</button>
         <button type="button" data-copy="mine">내 번역</button>
         <button type="button" data-copy="both">원문 + 내 번역</button>
+      </div>
+      <div class="syncbar" id="syncbar" hidden>
+        <button class="btn primary" type="button" id="sy-play">▶ 싱크 시작</button>
+        <span class="sy-time" id="sy-time">0:00</span>
+        <button type="button" class="sy-adj" data-adj="-0.5" title="가사를 0.5초 늦게">−0.5초</button>
+        <button type="button" class="sy-adj" data-adj="0.5" title="가사를 0.5초 빠르게">+0.5초</button>
+        <button type="button" class="sy-adj" id="sy-reset">처음으로</button>
+        <span class="sy-hint" id="sy-hint">노래가 시작할 때 ▶를 누르세요. 어긋나면 지금 부르는 줄의 원문을 누르면 거기로 맞춰져요. (스페이스: 재생/멈춤)</span>
       </div>
       <div id="tx-status" class="tx-status" hidden></div>
       <div id="review" class="review" hidden></div>
@@ -415,6 +442,27 @@
       <button class="btn" type="button" id="k-cancel">닫기</button>
       <button class="btn primary" type="button" id="k-save">저장</button>
     </div>
+  </div>
+</div>
+
+<div class="modal" id="acct-modal" hidden>
+  <div class="sheet">
+    <h2>계정</h2>
+    <div id="acct-out" class="acct-box">
+      <p class="sheet-desc">로그인하면 즐겨찾기·최근 검색·내 번역이 계정에 저장돼서 다른 기기에서도 이어서 쓸 수 있어요. API 키는 계정에 저장하지 않아요.</p>
+      <button class="btn login google" type="button" data-login="google"><b>G</b> Google로 계속하기</button>
+      <button class="btn login kakao" type="button" data-login="kakao"><b>💬</b> 카카오로 계속하기</button>
+      <small>로그인하면 <a href="privacy.html" target="_blank" rel="noopener">개인정보처리방침</a>에 동의하는 것으로 봐요.</small>
+    </div>
+    <div id="acct-in" class="acct-box" hidden>
+      <p class="sheet-desc"><b id="acct-who"></b> 계정으로 로그인했어요.<br>즐겨찾기·최근 검색·내 번역이 자동으로 계정에 저장돼요.</p>
+      <small id="acct-sync"></small>
+      <div class="acct-actions">
+        <button class="btn" type="button" id="acct-logout">로그아웃</button>
+        <button class="btn danger" type="button" id="acct-delete">계정 삭제</button>
+      </div>
+    </div>
+    <div class="sheet-actions"><button class="btn" type="button" id="acct-close">닫기</button></div>
   </div>
 </div>
 
@@ -606,6 +654,7 @@
       status: rec ? 'found' : 'nolyrics',
       song: { title: best.rep.title, artist: best.rep.artist, album: best.rep.album, albumId: best.rep.albumId, art: best.art },
       lyrics: rec ? rec.plainLyrics : '',
+      synced: rec ? rec.syncedLyrics || '' : '',
       lrcAlbum: rec ? rec.albumName : '',
       candidates: cands.slice(1),
     };
@@ -624,7 +673,13 @@
       if (g.dur) return Math.abs(x.duration - g.dur) - Math.abs(y.duration - g.dur);
       return 0;
     });
-    return recs[0];
+    const rec = recs[0];
+    // 고른 버전에 줄별 시간이 없으면, 길이가 거의 같은(같은 녹음일) 다른 버전에서 빌려 옴
+    if (!rec.syncedLyrics) {
+      const twin = recs.find((r) => r.syncedLyrics && !isLive(r.albumName) && !isLive(r.trackName) && Math.abs(r.duration - rec.duration) <= 2);
+      if (twin) return { ...rec, syncedLyrics: twin.syncedLyrics };
+    }
+    return rec;
   }
 
   /* ---------- 앨범: iTunes 앨범 검색 + 수록곡 목록 ---------- */
@@ -775,6 +830,7 @@
 
   function renderResult() {
     const sec = $('#lyrics'), out = $('#lyrics-out'), tools = $('#lyrics-tools'), meta = $('#lyrics-meta');
+    stopSync();
     $('#intro').hidden = !!state;
     $('#fav-shelf').hidden = !!state || !loadFavs().length;
     sec.hidden = !result;
@@ -1067,9 +1123,11 @@
     const len = lyricLines().length;
     if (!n || !Array.isArray(n.draft) || n.draft.length !== len) n = { mt: Array(len).fill(''), draft: Array(len).fill('') };
     notes = n;
+    pullNote();
   }
   let saveT;
   function saveNotes() {
+    notes.at = Date.now(); pushNote();
     clearTimeout(saveT);
     saveT = setTimeout(() => { try { localStorage.setItem(notesKey, JSON.stringify(notes)); } catch { /* 저장 불가 */ } }, 300);
   }
@@ -1100,6 +1158,7 @@
     });
     requestAnimationFrame(() => $('#lyrics-out').querySelectorAll('.draft').forEach(grow));
 
+    setupSync();
     if (!SERVER) { txStatus('자동 직역과 「어색한 곳 찾기」는 바탕화면 「가사 찾기」 바로가기로 열었을 때만 쓸 수 있어요.'); return; }
     refreshKeyStatus().then(() => {
       if (!keyStatus.deepl) txStatus('⚙에서 DeepL API 키를 넣으면 자동으로 직역해 드려요. 지금은 직접 번역을 적을 수 있어요.');
@@ -1217,6 +1276,100 @@
       toast('적용 전으로 되돌렸어요');
     });
   }
+
+  /* ---------- 싱크 가사: 직접 시작 버튼으로 노래와 같이 따라가기 ---------- */
+  const sync = { lines: [], playing: false, pos: 0, startAt: 0, cur: -1, timer: 0 };
+  const normLine = (s) => fuzzyKey(s).replace(/\s+/g, '');
+  function parseLRC(lrc) {
+    const out = [];
+    for (const raw of (lrc || '').split('\n')) {
+      const tags = [...raw.matchAll(/\[(\d+):(\d+(?:\.\d+)?)\]/g)];
+      if (!tags.length) continue;
+      const text = raw.replace(/\[[^\]]*\]/g, '').trim();
+      for (const t of tags) out.push({ t: +t[1] * 60 + +t[2], text });
+    }
+    return out.sort((a, b) => a.t - b.t);
+  }
+  // 시간 붙은 줄 → 화면의 가사 줄 번호로 연결 (순서대로, 같은 글자인 줄을 가까운 데서 찾음)
+  function mapSync(entries, lines) {
+    const idx = lines.map((l, i) => (l.trim() ? i : -1)).filter((i) => i >= 0);
+    if (!idx.length) return [];
+    let p = 0;
+    return entries.map((e) => {
+      if (!e.text) return { t: e.t, row: -1 };   // 간주
+      let hit = -1;
+      for (let k = p; k < Math.min(p + 4, idx.length); k++) if (normLine(lines[idx[k]]) === normLine(e.text)) { hit = k; break; }
+      if (hit < 0) hit = Math.min(p, idx.length - 1);
+      p = hit + 1;
+      return { t: e.t, row: idx[hit] };
+    });
+  }
+  const fmtTime = (s) => { s = Math.max(0, s); return `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`; };
+  const syncPos = () => (sync.playing ? (performance.now() - sync.startAt) / 1000 : sync.pos);
+  function syncLabel() {
+    $('#sy-play').textContent = sync.playing ? '❚❚ 멈춤' : (sync.pos > 0 ? '▶ 이어서' : '▶ 싱크 시작');
+    $('.study')?.classList.toggle('syncing', sync.playing || sync.pos > 0);
+  }
+  function tickSync(force) {
+    const p = syncPos();
+    $('#sy-time').textContent = fmtTime(p);
+    let k = -1;
+    for (let i = 0; i < sync.lines.length && sync.lines[i].t <= p; i++) k = i;
+    const row = k >= 0 ? sync.lines[k].row : -1;
+    if (row === sync.cur && force !== true) return;
+    sync.cur = row;
+    document.querySelectorAll('.study .row.now').forEach((r) => r.classList.remove('now'));
+    const el = row >= 0 && $('#row-' + row);
+    if (!el) return;
+    el.classList.add('now');
+    const editing = document.activeElement?.classList?.contains('draft'); // 번역 고치는 중엔 화면을 움직이지 않음
+    if (sync.playing && !editing) el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  }
+  function playSync(on) {
+    if (on !== sync.playing) {
+      if (on) { sync.startAt = performance.now() - sync.pos * 1000; sync.timer = setInterval(tickSync, 100); }
+      else { sync.pos = syncPos(); clearInterval(sync.timer); }
+      sync.playing = on;
+    }
+    syncLabel(); tickSync(true);
+  }
+  function setPos(p) {
+    p = Math.max(0, p);
+    if (sync.playing) sync.startAt = performance.now() - p * 1000; else sync.pos = p;
+    syncLabel(); tickSync(true);
+  }
+  function stopSync() {
+    clearInterval(sync.timer);
+    Object.assign(sync, { lines: [], playing: false, pos: 0, cur: -1 });
+    $('#syncbar').hidden = true;
+  }
+  function setupSync() {
+    stopSync();
+    sync.lines = result?.synced ? mapSync(parseLRC(result.synced), lyricLines()) : [];
+    const has = sync.lines.length > 0;
+    $('#syncbar').hidden = false;
+    $('#syncbar').querySelectorAll('button, .sy-time').forEach((el) => (el.hidden = !has));
+    $('#sy-hint').textContent = has
+      ? '노래가 시작할 때 ▶를 누르세요. 어긋나면 지금 부르는 줄의 원문을 누르면 거기로 맞춰져요. (스페이스: 재생/멈춤)'
+      : '이 곡은 공개 가사 데이터베이스에 줄별 시간 정보가 없어서 싱크 재생을 쓸 수 없어요.';
+    $('#sy-time').textContent = '0:00';
+    syncLabel();
+  }
+  $('#sy-play').addEventListener('click', () => playSync(!sync.playing));
+  $('#sy-reset').addEventListener('click', () => { playSync(false); setPos(0); });
+  document.querySelectorAll('.syncbar [data-adj]').forEach((b) => b.addEventListener('click', () => setPos(syncPos() + Number(b.dataset.adj))));
+  // 싱크 중에 원문 줄을 누르면 그 줄 시간으로 맞춤 (드래그해서 복사할 때는 무시)
+  $('#lyrics-out').addEventListener('click', (e) => {
+    const o = e.target.closest('.orig');
+    if (!o || !sync.lines.length || !(sync.playing || sync.pos > 0) || String(getSelection())) return;
+    const i = Number(o.closest('.row').id.slice(4));
+    const hit = sync.lines.find((l) => l.row === i);
+    if (hit) setPos(hit.t);
+  });
+  document.addEventListener('keydown', (e) => {
+    if (e.key !== ' ' || !sync.lines.length ||e.target.closest('input, textarea, button, [contenteditable]')) return;
+    e.preventDefault(); playSync(!sync.playing);
+  });
 
   /* ---------- API 키 설정 ---------- */
   async function openKeys() {
@@ -1427,6 +1580,7 @@
       list.unshift(e);
       localStorage.setItem(HISTORY_KEY, JSON.stringify(list.slice(0, 12)));
     } catch { /* 저장할 수 없는 환경이면 무시 */ }
+    pushUserData();
     drawHistory();
   }
   function restore(e) {
@@ -1445,7 +1599,7 @@
     $('#recent-list').innerHTML = list.map((e, i) => `<button class="ex" type="button" data-h="${i}"><small>노래</small><pre class="jp">${esc(e.title)}${e.artist ? '\n' + esc(e.artist) : ''}</pre></button>`).join('');
     document.querySelectorAll('[data-h]').forEach((b) => b.addEventListener('click', () => restore(list[b.dataset.h])));
   }
-  $('#clear-history').addEventListener('click', () => { try { localStorage.removeItem(HISTORY_KEY); } catch {} drawHistory(); });
+  $('#clear-history').addEventListener('click', () => { try { localStorage.removeItem(HISTORY_KEY); } catch {} drawHistory(); pushUserData(); });
 
   /* =====================================================
      즐겨찾기 (곡·앨범)
@@ -1465,6 +1619,7 @@
     const on = list.some((x) => favId(x) === favId(f));
     list = on ? list.filter((x) => favId(x) !== favId(f)) : [f, ...list];
     try { localStorage.setItem(FAV_KEY, JSON.stringify(list)); } catch { /* 저장 불가 */ }
+    pushUserData();
     toast(on ? '즐겨찾기에서 뺐어요' : '즐겨찾기에 넣었어요');
     drawFavs();
   }
@@ -1482,7 +1637,7 @@
     $('#side-favs').innerHTML = list.length
       ? list.map((f, i) => `<button class="side-item" type="button" data-f="${i}"><span class="ico">${f.type === 'album' ? '💿' : '★'}</span><span class="t jp">${esc(f.title)}${f.artist ? ' · ' + esc(f.artist) : ''}</span></button>`).join('')
       : '<div class="side-empty">곡 카드의 ☆를 눌러 추가</div>';
-    $('#fav-shelf').hidden = !list.length;
+    $('#fav-shelf').hidden = !!state || !list.length;
     $('#fav-list').innerHTML = list.map((f, i) => `
       <button class="cand" type="button" data-f="${i}">
         <div class="cover" style="background:${f.art ? `#ddd url('${esc(f.art)}') center/cover` : genBg(f.title)}">${f.art ? '' : esc([...f.title][0] || '♪')}</div>
@@ -1491,6 +1646,151 @@
     document.querySelectorAll('[data-f]').forEach((b) => b.addEventListener('click', () => openFav(list[b.dataset.f])));
   }
   $('#nav-search').addEventListener('click', () => { window.scrollTo({ top: 0, behavior: 'smooth' }); q.focus(); });
+
+  /* =====================================================
+     로그인 (Supabase: Google·카카오) & 기기 간 동기화
+     - 저장: 즐겨찾기, 최근 검색, 곡별 "내 번역" 초안 (가사 원문과 API 키는 저장 안 함)
+     ===================================================== */
+  const SUPABASE_URL = '';        // 예: https://abcd1234.supabase.co
+  const SUPABASE_ANON_KEY = '';   // 공개용 anon(publishable) 키 — RLS로 보호돼서 페이지에 넣어도 됨
+  const SB_SDK = 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/+esm';
+  const SYNC_FLAG = 'lyrics-sync-uid';   // 이 브라우저 데이터를 이미 계정에 합쳤는지
+  let sb = null, user = null;
+
+  const who = () => user?.user_metadata?.full_name || user?.user_metadata?.name || user?.email || '내 계정';
+  function setSyncMsg(msg, err = false) { const el = $('#acct-sync'); el.textContent = msg; el.classList.toggle('err', err); }
+  function drawAccount() {
+    $('#acct-name').textContent = user ? who() : '로그인';
+    $('#acct-out').hidden = !!user; $('#acct-in').hidden = !user;
+    if (user) $('#acct-who').textContent = who();
+  }
+  const lsGet = (k) => { try { return localStorage.getItem(k); } catch { return null; } };
+  const lsSet = (k, v) => { try { localStorage.setItem(k, v); } catch { /* 저장 불가 */ } };
+  const lsDel = (k) => { try { localStorage.removeItem(k); } catch { /* 무시 */ } };
+  function mergeBy(a, b, key, max) {
+    const seen = new Set(), out = [];
+    for (const x of [...a, ...b]) { const k = key(x); if (!seen.has(k)) { seen.add(k); out.push(x); } }
+    return max ? out.slice(0, max) : out;
+  }
+  const histId = (e) => fuzzyKey(e.title) + '|' + fuzzyKey(e.artist);
+
+  async function initAuth() {
+    if (!(WEB && SUPABASE_URL && SUPABASE_ANON_KEY)) return;   // 설정 전에는 계정 메뉴를 숨김
+    $('#acct-label').hidden = false; $('#acct-btn').hidden = false;
+    try {
+      const { createClient } = await import(SB_SDK);
+      sb = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, { auth: { flowType: 'pkce', persistSession: true, autoRefreshToken: true, detectSessionInUrl: true } });
+    } catch { $('#acct-name').textContent = '로그인 도구를 못 불러왔어요'; return; }
+    sb.auth.onAuthStateChange((event, session) => {
+      const u = session?.user || null;
+      if ((u?.id || null) === (user?.id || null)) return;
+      user = u; drawAccount();
+      if (user) setTimeout(syncAll, 0);   // 콜백 안에서 바로 DB를 부르지 않음 (Supabase 권장)
+    });
+  }
+
+  // 로그인할 때·페이지를 열 때: 처음 한 번은 이 브라우저 데이터와 합치고, 그 뒤로는 계정 쪽을 기준으로
+  async function syncAll() {
+    if (!sb || !user) return;
+    setSyncMsg('동기화하는 중…');
+    try {
+      const first = lsGet(SYNC_FLAG) !== user.id;
+      const { data: row, error } = await sb.from('user_data').select('favs, history').maybeSingle();
+      if (error) throw error;
+      const favs = first || !row ? mergeBy(loadFavs(), row?.favs || [], favId) : row.favs;
+      const history = first || !row ? mergeBy(loadHistory(), row?.history || [], histId, 12) : row.history;
+      lsSet(FAV_KEY, JSON.stringify(favs)); lsSet(HISTORY_KEY, JSON.stringify(history));
+      drawFavs(); drawHistory();
+      if (first || !row) {
+        const { error: e2 } = await sb.from('user_data').upsert({ user_id: user.id, favs, history, updated_at: new Date().toISOString() });
+        if (e2) throw e2;
+      }
+      // 내 번역: 이 브라우저에만 있거나 더 최근인 것을 올림
+      const { data: remote, error: e3 } = await sb.from('notes').select('song_key, updated_at');
+      if (e3) throw e3;
+      const rAt = new Map((remote || []).map((r) => [r.song_key, Date.parse(r.updated_at)]));
+      const ups = [];
+      for (const k of Object.keys(localStorage)) {
+        if (!k.startsWith('lyrics-notes:')) continue;
+        let n; try { n = JSON.parse(lsGet(k)); } catch { continue; }
+        if (!Array.isArray(n?.draft) || !n.draft.some((d) => d && d.trim())) continue;
+        const key = k.slice('lyrics-notes:'.length), at = n.at || 1;
+        if (!rAt.has(key) || at > rAt.get(key)) ups.push({ user_id: user.id, song_key: key, draft: n.draft, updated_at: new Date(at).toISOString() });
+      }
+      for (let i = 0; i < ups.length; i += 50) {
+        const { error: e4 } = await sb.from('notes').upsert(ups.slice(i, i + 50));
+        if (e4) throw e4;
+      }
+      lsSet(SYNC_FLAG, user.id);
+      if (notes && result?.status === 'found') pullNote();
+      setSyncMsg('동기화됨 ✓');
+    } catch {
+      setSyncMsg('동기화하지 못했어요. 잠시 뒤 페이지를 다시 열어 주세요.', true);
+    }
+  }
+  let udT;
+  function pushUserData() {
+    if (!sb || !user) return;
+    clearTimeout(udT);
+    udT = setTimeout(async () => {
+      const { error } = await sb.from('user_data').upsert({ user_id: user.id, favs: loadFavs(), history: loadHistory(), updated_at: new Date().toISOString() });
+      setSyncMsg(error ? '계정에 저장하지 못했어요' : '동기화됨 ✓', !!error);
+    }, 800);
+  }
+  const noteTimers = new Map();
+  function pushNote() {
+    if (!sb || !user || !notesKey || !notes) return;
+    const key = notesKey.slice('lyrics-notes:'.length), draft = [...notes.draft], at = notes.at || Date.now();
+    clearTimeout(noteTimers.get(key));
+    noteTimers.set(key, setTimeout(async () => {
+      noteTimers.delete(key);
+      const { error } = await sb.from('notes').upsert({ user_id: user.id, song_key: key, draft, updated_at: new Date(at).toISOString() });
+      if (error) toast('내 번역을 계정에 저장하지 못했어요');
+    }, 1500));
+  }
+  // 다른 기기에서 더 최근에 고친 번역이 있으면 가져옴
+  async function pullNote() {
+    if (!sb || !user || !notes) return;
+    const myKey = notesKey;
+    const { data } = await sb.from('notes').select('draft, updated_at').eq('song_key', myKey.slice('lyrics-notes:'.length)).maybeSingle();
+    if (!data || myKey !== notesKey || !Array.isArray(data.draft) || data.draft.length !== notes.draft.length) return;
+    const at = Date.parse(data.updated_at);
+    if (at <= (notes.at || 0)) return;
+    notes.draft = data.draft.map((d) => String(d ?? '')); notes.at = at;
+    lsSet(notesKey, JSON.stringify(notes));
+    renderStudyKeepNotes();
+    toast('다른 기기에서 고친 번역을 불러왔어요');
+  }
+
+  $('#acct-btn').addEventListener('click', () => { drawAccount(); $('#acct-modal').hidden = false; });
+  $('#acct-close').addEventListener('click', () => ($('#acct-modal').hidden = true));
+  $('#acct-modal').addEventListener('click', (e) => { if (e.target.id === 'acct-modal') $('#acct-modal').hidden = true; });
+  document.querySelectorAll('[data-login]').forEach((b) => b.addEventListener('click', async () => {
+    if (!sb) return;
+    const { error } = await sb.auth.signInWithOAuth({ provider: b.dataset.login, options: { redirectTo: location.origin + location.pathname } });
+    if (error) toast('로그인을 시작하지 못했어요');
+  }));
+  function clearLocalData() {
+    for (const k of Object.keys(localStorage)) if (k.startsWith('lyrics-notes:')) lsDel(k);
+    lsDel(FAV_KEY); lsDel(HISTORY_KEY);
+    drawFavs(); drawHistory();
+  }
+  $('#acct-logout').addEventListener('click', async () => {
+    const wipe = confirm('이 브라우저에 남은 즐겨찾기·최근 검색·내 번역도 지울까요?\n(계정에는 그대로 남아요. 공용 PC라면 「확인」)');
+    await sb.auth.signOut().catch(() => {});
+    lsDel(SYNC_FLAG); user = null; drawAccount();
+    if (wipe) clearLocalData();
+    $('#acct-modal').hidden = true; toast('로그아웃했어요');
+  });
+  $('#acct-delete').addEventListener('click', async () => {
+    if (!confirm('계정과 계정에 저장된 즐겨찾기·최근 검색·내 번역을 모두 지울까요?\n되돌릴 수 없어요.')) return;
+    const { error } = await sb.rpc('delete_my_account');
+    if (error) { toast('계정을 지우지 못했어요'); return; }
+    await sb.auth.signOut().catch(() => {});
+    lsDel(SYNC_FLAG); user = null; drawAccount(); clearLocalData();
+    $('#acct-modal').hidden = true; toast('계정을 지웠어요');
+  });
+  initAuth();
 
   const EXAMPLES = [
     { label: '앱 화면 복사 (제목 + 가수)', text: 'ごあいさつ\nカネコアヤノ' },

@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>개인정보처리방침 · 가사 찾기</title>
+<style>
+  :root { --text: #1d1d1f; --muted: #6e6e73; --line: #e5e5ea; --accent: #fa2d48; }
+  body { margin: 0; background: #fff; color: var(--text); font: 15px/1.7 -apple-system, "Noto Sans KR", "Apple SD Gothic Neo", sans-serif; }
+  main { max-width: 720px; margin: 0 auto; padding: 32px 16px 64px; }
+  h1 { font-size: 1.6rem; margin: 0 0 4px; }
+  h2 { font-size: 1.05rem; margin: 28px 0 6px; padding-top: 14px; border-top: 1px solid var(--line); }
+  p, li { color: #3a3a3c; }
+  .muted { color: var(--muted); font-size: .85rem; }
+  a { color: var(--accent); }
+  table { border-collapse: collapse; width: 100%; font-size: .9rem; }
+  th, td { text-align: left; border-bottom: 1px solid var(--line); padding: 8px 6px; vertical-align: top; }
+</style>
+</head>
+<body>
+<main>
+  <h1>개인정보처리방침</h1>
+  <p class="muted">가사 찾기 (ilbongasachat.com) · 시행일 2026년 12월 3일</p>
+  <p>가사 찾기는 개인이 운영하는 비영리 일본어 가사 공부용 사이트예요. 로그인은 선택이며, 로그인하지 않으면 아래 정보를 서버에 저장하지 않아요.</p>
+
+  <h2>1. 모으는 정보</h2>
+  <table>
+    <tr><th>언제</th><th>무엇을</th></tr>
+    <tr><td>Google·카카오로 로그인할 때</td><td>이메일 주소, 이름(닉네임), 프로필 사진 주소, 로그인 서비스의 사용자 식별값</td></tr>
+    <tr><td>로그인한 상태로 쓸 때</td><td>즐겨찾기한 곡·앨범, 최근 검색한 곡(최대 12개), 곡별로 직접 적은 "내 번역"</td></tr>
+  </table>
+  <p>DeepL·Claude API 키는 이용자의 브라우저에만 저장되고 이 사이트의 서버나 계정에 저장하지 않아요. 가사 원문도 서버에 저장하지 않아요.</p>
+
+  <h2>2. 쓰는 목적</h2>
+  <p>로그인 확인, 그리고 즐겨찾기·최근 검색·내 번역을 여러 기기에서 이어서 쓸 수 있게 하는 데에만 써요. 광고, 분석, 판매에는 쓰지 않아요.</p>
+
+  <h2>3. 보관 기간과 삭제</h2>
+  <p>계정을 지울 때까지 보관해요. 사이트의 <b>계정 → 계정 삭제</b>를 누르면 계정과 저장된 데이터가 바로 지워져요.</p>
+
+  <h2>4. 처리를 맡기는 곳</h2>
+  <ul>
+    <li><b>Supabase</b> — 로그인과 데이터 저장</li>
+    <li><b>Google, 카카오</b> — 로그인 확인 (이용자가 고른 경우)</li>
+    <li><b>GitHub Pages</b> — 사이트 파일 제공 (접속 기록이 GitHub에 남을 수 있음)</li>
+    <li><b>Cloudflare</b> — 자동 직역을 쓸 때 DeepL로 가는 요청을 중계 (저장하지 않음)</li>
+  </ul>
+  <p>자동 직역(DeepL)과 「어색한 곳 찾기」(Anthropic Claude)를 쓰면 가사와 내 번역이 이용자 본인의 API 키로 각 회사에 보내지며, 각 회사의 개인정보처리방침이 적용돼요. 이 서비스들은 해외에 서버가 있을 수 있어요.</p>
+
+  <h2>5. 이용자의 권리</h2>
+  <p>언제든 자기 정보를 확인·수정·삭제할 수 있어요. 대부분은 사이트에서 바로 할 수 있고, 그 밖의 요청은 아래로 알려 주세요.</p>
+
+  <h2>6. 문의</h2>
+  <p><a href="https://github.com/wnstjq813-web/lyrics-finder/issues" target="_blank" rel="noopener">GitHub 이슈</a>로 남겨 주세요.</p>
+
+  <p class="muted"><a href="./">← 가사 찾기로 돌아가기</a></p>
+</main>
+</body>
+</html>
