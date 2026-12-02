@@ -170,7 +170,7 @@
   .lyrics { margin-top: 36px; }
   .lyrics-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; border-top: 1px solid var(--line); padding-top: 14px; }
   .lyrics-head .meta { color: var(--muted); font-size: .82rem; margin-top: 3px; }
-  .lyrics-tools { display: flex; gap: 8px; }
+  .lyrics-tools { display: flex; gap: 8px; flex-wrap: wrap; }
   .lyrics-body {
     margin-top: 18px; padding: 26px 28px; border-radius: 14px; background: var(--card);
     white-space: pre-wrap; user-select: text; -webkit-user-select: text; cursor: text;
@@ -328,6 +328,28 @@
   footer { margin-top: 48px; color: var(--muted); font-size: .76rem; line-height: 1.6; }
   [hidden] { display: none !important; }
 
+  /* ---------- 분위기 카드 ---------- */
+  .mood {
+    margin-top: 14px; padding: 14px 16px; border-radius: 16px; position: relative; overflow: hidden;
+    background: linear-gradient(135deg, rgba(250,45,72,.10), rgba(175,82,222,.10) 55%, rgba(10,132,255,.08));
+    border: 1px solid var(--pane-line, rgba(255,255,255,.75));
+  }
+  .mood-top { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; }
+  .mood-top b { font-size: .78rem; font-weight: 800; color: var(--accent); letter-spacing: .02em; }
+  .mood-kw { display: inline-flex; flex-wrap: wrap; gap: 5px; }
+  .mood-kw span { font-size: .74rem; font-weight: 700; padding: 2px 9px; border-radius: 99px; background: rgba(255,255,255,.7); color: var(--text); }
+  .mood-sum { margin: 8px 0 6px; font-size: .95rem; font-weight: 600; line-height: 1.55; }
+  .mood-meta { display: grid; grid-template-columns: auto 1fr; gap: 3px 10px; font-size: .8rem; color: var(--muted); }
+  .mood-meta dt { font-weight: 700; color: var(--text); }
+  .mood-meta dd { margin: 0; }
+  .mood-notes { margin: 8px 0 0; padding: 0; list-style: none; display: grid; gap: 4px; font-size: .8rem; color: var(--muted); }
+  .mood-notes .jp { font-weight: 700; color: var(--text); background: rgba(255,255,255,.65); border-radius: 4px; padding: 0 5px; margin-right: 4px; }
+  .mood.collapsed .mood-meta, .mood.collapsed .mood-notes { display: none; }
+  .mood-more { position: absolute; right: 10px; top: 10px; border: 0; background: none; color: var(--muted); font-size: .76rem; cursor: pointer; padding: 2px 6px; border-radius: 6px; }
+  .mood-more:hover { background: rgba(255,255,255,.6); color: var(--text); }
+  .btn.mood-btn { background: linear-gradient(135deg, rgba(250,45,72,.14), rgba(175,82,222,.16)); color: #b0264a; }
+  .btn.mood-btn:hover { filter: brightness(.97); }
+
   /* ---------- 유리 느낌 (Apple Music 웹 참고) ---------- */
   body { background: #fbfbfd; }
   body::before {   /* 뒤에 은은한 색 번짐 — 유리 요소가 비쳐 보이게 */
@@ -484,7 +506,8 @@
       <div class="lyrics-head">
         <div><h2 id="lyrics-h">가사</h2><div class="meta jp" id="lyrics-meta"></div></div>
         <div class="lyrics-tools" id="lyrics-tools" hidden>
-          <button class="btn" type="button" id="btn-mt">자동 직역</button>
+          <button class="btn" type="button" id="btn-mt" title="DeepL로 빠르게 직역 (무료 한도 안에서 공짜)">빠른 직역</button>
+          <button class="btn mood-btn" type="button" id="btn-mood" title="Claude가 노래 분위기를 먼저 읽고, 그 말투로 직역해요">✨ 분위기 맞춰 직역</button>
           <button class="btn primary" type="button" id="btn-review">✨ 어색한 곳 찾기</button>
         </div>
       </div>
@@ -493,6 +516,7 @@
         <span class="sub-tip" id="sy-hint"></span>
         <span class="copy-group">복사<button type="button" data-copy="orig">원문</button><button type="button" data-copy="mine">내 번역</button><button type="button" data-copy="both">둘 다</button></span>
       </div>
+      <div id="mood" class="mood" hidden></div>
       <div id="tx-status" class="tx-status" hidden></div>
       <div id="review" class="review" hidden></div>
       <div id="lyrics-out"></div>
@@ -1205,6 +1229,10 @@
       if (!DEEPL_PROXY) throw new Error('DeepL 중계 서버 주소가 아직 설정되지 않았어요.');
       return { lines: await core.deeplTranslate(k.deepl, body.lines, DEEPL_PROXY) };
     }
+    if (path === '/api/mood') {
+      const m = await (sdkPromise ||= import(SDK_URL)).catch(() => { sdkPromise = null; throw new Error('Claude 도구를 불러오지 못했어요. 인터넷 연결을 확인해 주세요.'); });
+      return core.claudeMoodTranslate(m.default || m.Anthropic, k.anthropic, body, { dangerouslyAllowBrowser: true });
+    }
     if (path === '/api/review') {
       const m = await (sdkPromise ||= import(SDK_URL)).catch(() => { sdkPromise = null; throw new Error('Claude 도구를 불러오지 못했어요. 인터넷 연결을 확인해 주세요.'); });
       return core.claudeReview(m.default || m.Anthropic, k.anthropic, body, { dangerouslyAllowBrowser: true }, { onProgress: body.onProgress });
@@ -1269,7 +1297,7 @@
              <div class="mt" id="mt-${i}">${mtHint(i)}</div></div>
          </div>`
       : '<div class="gap"></div>').join('')}</div></div>
-      <div class="credit">가사 출처: LRCLIB (공개 가사 데이터베이스) · 직역: DeepL · 내 번역은 이 브라우저에 자동 저장돼요.</div>`;
+      <div class="credit">가사 출처: LRCLIB (공개 가사 데이터베이스) · 직역: <span id="mt-by">${notes.mtBy === 'claude' ? 'Claude (분위기 맞춤)' : 'DeepL'}</span> · 내 번역은 자동 저장돼요.</div>`;
     $('#lyrics-out').querySelectorAll('.draft').forEach((t) => {
       grow(t);
       t.addEventListener('input', () => {
@@ -1281,6 +1309,7 @@
 
     setupSync();
     renderYomi();
+    renderMood();
     if (!SERVER) { txStatus('자동 직역과 「어색한 곳 찾기」는 바탕화면 「가사 찾기」 바로가기로 열었을 때만 쓸 수 있어요.'); return; }
     refreshKeyStatus().then(() => {
       if (!keyStatus.deepl) txStatus('⚙에서 DeepL API 키를 넣으면 자동으로 직역해 드려요. 지금은 직접 번역을 적을 수 있어요.');
@@ -1306,6 +1335,7 @@
         if (force || !notes.draft[i] || notes.draft[i] === notes.mt[i]) notes.draft[i] = m;
         notes.mt[i] = m;
       });
+      notes.mtBy = 'deepl'; $('#mt-by').textContent = 'DeepL';
       saveNotes(); renderStudyKeepNotes();
       txStatus('직역을 내 번역 칸에 넣었어요. 자연스럽게 고친 뒤 「어색한 곳 찾기」를 눌러 보세요.');
     } catch (err) { txStatus(err.message, true); }
@@ -1313,6 +1343,49 @@
   function renderStudyKeepNotes() {
     document.querySelectorAll('.draft').forEach((t) => { const i = +t.dataset.i; t.value = notes.draft[i] || ''; grow(t); $('#mt-' + i).innerHTML = mtHint(i); });
   }
+  /* ---------- Claude: 노래 분위기를 먼저 읽고 그 말투로 직역 ---------- */
+  function renderMood() {
+    const box = $('#mood'), m = notes?.mood;
+    if (!m || !m.summary) { box.hidden = true; box.innerHTML = ''; return; }
+    box.hidden = false;
+    let open = true; try { open = localStorage.getItem('lyrics-mood-open') !== 'off'; } catch { /* 기본 펼침 */ }
+    box.classList.toggle('collapsed', !open);
+    box.innerHTML = `<button type="button" class="mood-more" id="mood-more">${open ? '간단히' : '자세히'}</button>
+      <div class="mood-top"><b>노래 분위기</b><span class="mood-kw">${(m.keywords || []).map((k) => `<span>${esc(k)}</span>`).join('')}</span></div>
+      <p class="mood-sum">${esc(m.summary)}</p>
+      <dl class="mood-meta">${m.voice ? `<dt>화자</dt><dd>${esc(m.voice)}</dd>` : ''}${m.tone ? `<dt>말투</dt><dd>${esc(m.tone)}</dd>` : ''}</dl>
+      ${(m.notes || []).length ? `<ul class="mood-notes">${m.notes.map((x) => `<li><span class="jp">${esc(x.expr)}</span>${esc(x.nuance)}</li>`).join('')}</ul>` : ''}`;
+    $('#mood-more').addEventListener('click', () => {
+      try { localStorage.setItem('lyrics-mood-open', box.classList.contains('collapsed') ? 'on' : 'off'); } catch { /* 무시 */ }
+      renderMood();
+    });
+  }
+  async function runMood() {
+    if (!notes) return;
+    if (!SERVER) { txStatus('바탕화면 「가사 찾기」 바로가기로 열어야 쓸 수 있어요.', true); return; }
+    await refreshKeyStatus();
+    if (!keyStatus.claude) { openKeys(); return; }
+    const edited = notes.draft.some((d, i) => d && d !== notes.mt[i]);
+    if (edited && !confirm('직접 고친 줄은 그대로 두고, 고치지 않은 줄만 분위기 맞춤 직역으로 바꿀까요?\n(「취소」를 누르면 아무것도 바꾸지 않아요)')) return;
+    const myKey = notesKey, btn = $('#btn-mood');
+    btn.disabled = true;
+    txStatus('Claude가 노래 분위기를 읽고, 그 말투로 직역하는 중… (20초~1분)');
+    try {
+      const r = await api('/api/mood', { title: result.song.title, artist: result.song.artist, original: lyricLines() });
+      if (myKey !== notesKey) return;   // 그 사이 다른 곡으로 바뀜
+      r.lines.forEach((m, i) => {
+        if (!m) return;
+        if (!notes.draft[i] || notes.draft[i] === notes.mt[i]) notes.draft[i] = m;
+        notes.mt[i] = m;
+      });
+      notes.mood = r.mood; notes.mtBy = 'claude';
+      saveNotes(); renderStudyKeepNotes(); renderMood(); pushMood();
+      $('#mt-by').textContent = 'Claude (분위기 맞춤)';
+      txStatus('분위기에 맞춘 직역을 내 번역 칸에 넣었어요. 고친 뒤 「어색한 곳 찾기」를 누르면 이 분위기도 같이 봐요.');
+    } catch (err) { txStatus(err.message, true); }
+    finally { btn.disabled = false; }
+  }
+  $('#btn-mood').addEventListener('click', runMood);
   $('#btn-mt').addEventListener('click', () => (SERVER ? runMT(true) : txStatus('바탕화면 「가사 찾기」 바로가기로 열어야 쓸 수 있어요.', true)));
 
   // Claude: 가장 어색한 몇 군데만 짧게 제안
@@ -1328,7 +1401,7 @@
     // 한 번 누르면 여러 번 검토: 앞 검토의 제안을 반영한 초안으로 다시 보며 남은 곳을 더 찾아요
     const onProgress = (r, n, found) => wait(`Claude가 어색한 곳을 찾는 중… ${r}/${n}번째 검토${found ? ` · 지금까지 ${found}곳` : ''}`);
     try {
-      const r = await api('/api/review', { title: result.song.title, artist: result.song.artist, original: lyricLines(), draft: notes.draft, onProgress });
+      const r = await api('/api/review', { title: result.song.title, artist: result.song.artist, original: lyricLines(), draft: notes.draft, mood: notes.mood || null, onProgress });
       renderReview(r);
     } catch (err) {
       box.innerHTML = `<div class="state"><b>제안을 받지 못했어요.</b><br>${esc(err.message)}</div>`;
@@ -2036,10 +2109,24 @@
       if (error) toast('내 번역을 계정에 저장하지 못했어요');
     }, 1500));
   }
+  // 분위기 카드는 따로 올리고 받음 (돈 들여 만든 것이라 다른 기기에서도 다시 안 만들게)
+  function pushMood() {
+    if (!sb || !user || !notesKey || !notes?.mood) return;
+    const key = notesKey.slice('lyrics-notes:'.length), mood = notes.mood;
+    sb.from('notes').upsert({ user_id: user.id, song_key: key, mood }).then(({ error }) => { if (error) console.warn('mood sync', error.message); });
+  }
+  async function pullMood(myKey) {
+    const { data, error } = await sb.from('notes').select('mood').eq('song_key', myKey.slice('lyrics-notes:'.length)).maybeSingle();
+    if (error || myKey !== notesKey || !notes) return;
+    if (data?.mood?.summary && !notes.mood?.summary) {
+      notes.mood = data.mood; lsSet(notesKey, JSON.stringify(notes)); renderMood();
+    } else if (notes.mood?.summary && !data?.mood) pushMood();
+  }
   // 다른 기기에서 더 최근에 고친 번역이 있으면 가져옴
   async function pullNote() {
     if (!sb || !user || !notes) return;
     const myKey = notesKey;
+    pullMood(myKey).catch(() => {});
     const { data } = await sb.from('notes').select('draft, updated_at').eq('song_key', myKey.slice('lyrics-notes:'.length)).maybeSingle();
     if (!data || myKey !== notesKey || !Array.isArray(data.draft) || data.draft.length !== notes.draft.length) return;
     const at = Date.parse(data.updated_at);

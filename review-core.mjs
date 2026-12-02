@@ -92,7 +92,7 @@ export function filterSuggestions(parsed, draft) {
 
 // 한 번 누르면 여러 번 누른 것처럼: 앞 검토의 첫 번째 제안을 반영한 초안으로 다시 검토해서 남은 곳을 더 찾음.
 // 돌려주는 제안은 모두 "내 원래 초안"에 그대로 있는 표현만 (적용 버튼이 원래 초안에 맞게 동작하도록)
-export async function claudeReview(Anthropic, key, { title, artist, original, draft }, clientOptions = {}, { rounds = REVIEW_ROUNDS, onProgress } = {}) {
+export async function claudeReview(Anthropic, key, { title, artist, original, draft, mood }, clientOptions = {}, { rounds = REVIEW_ROUNDS, onProgress } = {}) {
   key = (key || '').trim();
   if (!key) throw httpError(400, 'Claude API 키가 없어요. ⚙ API 키 설정에서 넣어 주세요.');
   const client = new Anthropic({ apiKey: key, ...clientOptions });
@@ -104,7 +104,7 @@ export async function claudeReview(Anthropic, key, { title, artist, original, dr
     const done = all.map((x) => `${x.line}번 줄 「${x.find}」`);
     let res;
     try {
-      res = await reviewOnce(Anthropic, client, { title, artist, original, draft: working, done });
+      res = await reviewOnce(Anthropic, client, { title, artist, original, draft: working, done, mood });
     } catch (e) {
       if (r === 0) throw e;
       break;   // 앞에서 받은 제안은 살림
@@ -122,26 +122,35 @@ export async function claudeReview(Anthropic, key, { title, artist, original, dr
   return { suggestions: all, overall };
 }
 
-async function reviewOnce(Anthropic, client, { title, artist, original, draft, done }) {
+// 노래 분위기를 알면 그 말투·정서에 맞는지도 같이 봄
+const moodText = (mood) => mood && mood.summary
+  ? `\n\n노래 분위기: ${mood.summary}\n화자와 청자: ${mood.voice || '-'}\n어울리는 말투: ${mood.tone || '-'}\n(이 분위기·말투와 어긋나는 곳도 짚어 주세요.)`
+  : '';
 
+async function reviewOnce(Anthropic, client, { title, artist, original, draft, done, mood }) {
   const numbered = original
     .map((o, i) => (o.trim() ? `${i + 1}. 原文: ${o}\n   번역: ${draft[i] || '(비어 있음)'}` : null))
     .filter(Boolean)
     .join('\n');
+  const parsed = await askClaude(Anthropic, client, {
+    system: REVIEW_SYSTEM, schema: REVIEW_SCHEMA, maxTokens: 16000,
+    content: `곡: ${title || '(제목 모름)'} / ${artist || '(가수 모름)'}${moodText(mood)}\n\n줄 번호별 원문과 내 번역 초안입니다. 가장 어색한 곳 몇 군데만 짚어 주세요.${done.length ? `\n\n이미 고친 곳(다시 짚지 마세요): ${done.join(', ')}` : ''}\n\n${numbered}`,
+  });
+  return filterSuggestions(parsed, draft);
+}
 
+// Claude 한 번 부르기 (JSON 형식으로 받음) + 오류를 알기 쉬운 말로
+async function askClaude(Anthropic, client, { system, schema, content, maxTokens }) {
   let response;
   try {
     response = await client.beta.messages.create({
       model: 'claude-opus-5-5',
-      max_tokens: 16000,
-      system: REVIEW_SYSTEM,
-      output_config: { effort: 'medium', format: { type: 'json_schema', schema: REVIEW_SCHEMA } },
+      max_tokens: maxTokens,
+      system,
+      output_config: { effort: 'medium', format: { type: 'json_schema', schema } },
       betas: ['server-side-fallback-2026-07-01'],
       fallbacks: 'default',
-      messages: [{
-        role: 'user',
-        content: `곡: ${title || '(제목 모름)'} / ${artist || '(가수 모름)'}\n\n줄 번호별 원문과 내 번역 초안입니다. 가장 어색한 곳 몇 군데만 짚어 주세요.${done.length ? `\n\n이미 고친 곳(다시 짚지 마세요): ${done.join(', ')}` : ''}\n\n${numbered}`,
-      }],
+      messages: [{ role: 'user', content }],
     });
   } catch (e) {
     if (e instanceof Anthropic.AuthenticationError) throw httpError(400, 'Claude API 키가 올바르지 않아요.');
@@ -151,10 +160,96 @@ async function reviewOnce(Anthropic, client, { title, artist, original, draft, d
     if (e instanceof Anthropic.APIError) throw httpError(502, `Claude 오류 (${e.status ?? '연결'})`);
     throw e;
   }
-
   if (response.stop_reason === 'refusal') throw httpError(422, 'Claude가 이번 요청은 처리하지 않았어요.');
+  if (response.stop_reason === 'max_tokens') throw httpError(502, '가사가 너무 길어서 끝까지 받지 못했어요.');
   const text = response.content.filter((b) => b.type === 'text').map((b) => b.text).join('');
-  let parsed;
-  try { parsed = JSON.parse(text); } catch { throw httpError(502, 'Claude 응답을 읽지 못했어요. 다시 시도해 주세요.'); }
-  return filterSuggestions(parsed, draft);
+  try { return JSON.parse(text); } catch { throw httpError(502, 'Claude 응답을 읽지 못했어요. 다시 시도해 주세요.'); }
+}
+
+/* ---------- Claude: 노래 분위기를 먼저 읽고, 그 말투로 줄마다 직역 ---------- */
+export const MOOD_SYSTEM = `You help a Korean learner study Japanese song lyrics. The learner will polish the Korean translation themselves; you give them a well-grounded starting point.
+
+First read the whole song and work out its mood: the emotion and atmosphere, who is speaking to whom, and one consistent Korean register that fits (반말 or 해요체, monologue or address, plain or lyrical endings). Then translate every numbered line into Korean.
+
+Translation rules:
+- Stay faithful to each line's meaning: do not add, drop, or merge content, and keep one output per numbered line.
+- Use natural Korean word order, but keep the original images and metaphors rather than replacing them.
+- Keep the chosen register and sentence endings consistent across the whole song so it reads as one voice.
+- Do not rhyme or freely adapt; this is a faithful translation with the right tone, not a singable lyric.
+
+Mood fields, all written in Korean and short:
+- "summary": one or two sentences on the song's overall emotion and atmosphere.
+- "voice": who speaks to whom, in a few words.
+- "tone": the Korean register you chose and why, in one sentence, with one or two example endings.
+- "keywords": three to five short mood words.
+- "notes": up to three expressions whose nuance is easy to miss. "expr" quotes at most 15 characters of the Japanese; "nuance" explains in one Korean sentence.`;
+
+export const MOOD_SCHEMA = {
+  type: 'object',
+  properties: {
+    mood: {
+      type: 'object',
+      properties: {
+        summary: { type: 'string' },
+        voice: { type: 'string' },
+        tone: { type: 'string' },
+        keywords: { type: 'array', items: { type: 'string' } },
+        notes: {
+          type: 'array',
+          items: {
+            type: 'object',
+            properties: { expr: { type: 'string' }, nuance: { type: 'string' } },
+            required: ['expr', 'nuance'],
+            additionalProperties: false,
+          },
+        },
+      },
+      required: ['summary', 'voice', 'tone', 'keywords', 'notes'],
+      additionalProperties: false,
+    },
+    lines: {
+      type: 'array',
+      items: {
+        type: 'object',
+        properties: { line: { type: 'integer' }, text: { type: 'string' } },
+        required: ['line', 'text'],
+        additionalProperties: false,
+      },
+    },
+  },
+  required: ['mood', 'lines'],
+  additionalProperties: false,
+};
+
+const clip = (v, n) => String(v ?? '').trim().slice(0, n);
+export function cleanMood(m) {
+  m = m || {};
+  return {
+    summary: clip(m.summary, 300),
+    voice: clip(m.voice, 120),
+    tone: clip(m.tone, 200),
+    keywords: (Array.isArray(m.keywords) ? m.keywords : []).map((k) => clip(k, 20)).filter(Boolean).slice(0, 5),
+    notes: (Array.isArray(m.notes) ? m.notes : [])
+      .map((x) => ({ expr: clip(x?.expr, 20), nuance: clip(x?.nuance, 200) }))
+      .filter((x) => x.expr && x.nuance).slice(0, 3),
+  };
+}
+
+export async function claudeMoodTranslate(Anthropic, key, { title, artist, original }, clientOptions = {}) {
+  key = (key || '').trim();
+  if (!key) throw httpError(400, 'Claude API 키가 없어요. ⚙ API 키 설정에서 넣어 주세요.');
+  const client = new Anthropic({ apiKey: key, ...clientOptions });
+  const numbered = original.map((o, i) => (o.trim() ? `${i + 1}. ${o}` : null)).filter(Boolean).join('\n');
+  const parsed = await askClaude(Anthropic, client, {
+    system: MOOD_SYSTEM, schema: MOOD_SCHEMA, maxTokens: 20000,
+    content: `곡: ${title || '(제목 모름)'} / ${artist || '(가수 모름)'}\n\n줄 번호가 붙은 가사 원문입니다. 노래 전체의 분위기를 먼저 정리하고, 그 말투로 모든 줄을 직역해 주세요.\n\n${numbered}`,
+  });
+  const lines = original.map(() => '');
+  for (const l of Array.isArray(parsed.lines) ? parsed.lines : []) {
+    const i = l?.line - 1;
+    if (Number.isInteger(i) && i >= 0 && i < original.length && original[i].trim()) lines[i] = clip(l.text, 400);
+  }
+  const want = original.filter((o) => o.trim()).length, got = lines.filter(Boolean).length;
+  if (got < want * 0.8) throw httpError(502, '직역을 다 받지 못했어요. 다시 시도해 주세요.');
+  return { mood: cleanMood(parsed.mood), lines };
 }

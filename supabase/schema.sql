@@ -65,3 +65,8 @@ create policy "own user_keys" on public.user_keys
   with check ((select auth.uid()) = user_id);
 revoke all on public.user_keys from anon;
 grant select, insert, update, delete on public.user_keys to authenticated;
+
+-- ---------------------------------------------------------------
+-- 곡별 「노래 분위기」 카드 (Claude가 만든 것을 다른 기기에서도 다시 만들지 않게)
+alter table public.notes add column if not exists mood jsonb
+  check (mood is null or octet_length(mood::text) < 20000);

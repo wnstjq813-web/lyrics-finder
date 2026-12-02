@@ -8,7 +8,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { spawn } from 'node:child_process';
 import Anthropic from '@anthropic-ai/sdk';
-import { deeplTranslate, claudeReview, httpError } from './review-core.mjs';
+import { deeplTranslate, claudeReview, claudeMoodTranslate, httpError } from './review-core.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const HOST = '127.0.0.1';
@@ -71,10 +71,14 @@ const server = http.createServer(async (req, res) => {
         const lines = Array.isArray(body.lines) ? body.lines.map(String).slice(0, 400) : [];
         return send(res, 200, { lines: await deeplTranslate(loadKeys().deepl, lines) });
       }
+      if (url.pathname === '/api/mood') {
+        const original = Array.isArray(body.original) ? body.original.map(String).slice(0, 400) : [];
+        return send(res, 200, await claudeMoodTranslate(Anthropic, loadKeys().anthropic, { title: String(body.title || ''), artist: String(body.artist || ''), original }));
+      }
       if (url.pathname === '/api/review') {
         const original = Array.isArray(body.original) ? body.original.map(String).slice(0, 400) : [];
         const draft = Array.isArray(body.draft) ? body.draft.map(String).slice(0, 400) : [];
-        return send(res, 200, await claudeReview(Anthropic, loadKeys().anthropic, { title: String(body.title || ''), artist: String(body.artist || ''), original, draft }));
+        return send(res, 200, await claudeReview(Anthropic, loadKeys().anthropic, { title: String(body.title || ''), artist: String(body.artist || ''), original, draft, mood: body.mood && typeof body.mood === 'object' ? body.mood : null }));
       }
     }
     send(res, 404, { error: 'not found' });
