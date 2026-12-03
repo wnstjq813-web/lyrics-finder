@@ -31,7 +31,7 @@
     });
     if (!r.ok) return fail('Spotify 연결에 실패했어요. 이 계정이 앱 사용자로 등록돼 있는지 확인해 주세요.');
     const j = await r.json();
-    localStorage.setItem('lyrics-spotify', JSON.stringify({ access: j.access_token, refresh: j.refresh_token, exp: Date.now() + j.expires_in * 1000, client: pending.client }));
+    localStorage.setItem('lyrics-spotify', JSON.stringify({ access: j.access_token, refresh: j.refresh_token, exp: Date.now() + j.expires_in * 1000, client: pending.client, scope: j.scope || '' }));
     localStorage.setItem('lyrics-sp-follow', 'on');
     localStorage.setItem('lyrics-sp-just', '1');
     location.replace('./');

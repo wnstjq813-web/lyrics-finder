@@ -1583,7 +1583,7 @@
     syncLabel();
     spAfterSetup();
   }
-  $('#sy-play').addEventListener('click', () => playSync(!sync.playing));
+  $('#sy-play').addEventListener('click', () => (spDriving() ? spTogglePlay() : playSync(!sync.playing)));
   $('#sy-reset').addEventListener('click', () => { if (spDriving()) { spNudge(-sp.offset); return; } playSync(false); setPos(0); });
   document.querySelectorAll('.p-sync [data-adj]').forEach((b) => b.addEventListener('click', () => {
     if (spDriving()) spNudge(Number(b.dataset.adj)); else setPos(syncPos() + Number(b.dataset.adj));
@@ -1599,7 +1599,7 @@
   });
   document.addEventListener('keydown', (e) => {
     if (e.key !== ' ' || !sync.lines.length ||e.target.closest('input, textarea, button, [contenteditable]')) return;
-    e.preventDefault(); if (!spDriving()) playSync(!sync.playing);
+    e.preventDefault(); if (spDriving()) spTogglePlay(); else playSync(!sync.playing);
   });
 
   /* ---------- 발음: 일본어 가사 줄 아래에 한글 발음 (kuromoji로 읽기를 구해 한글로) ---------- */
@@ -2217,6 +2217,7 @@
      (PKCE 로그인 — 비밀 키 없이 브라우저만으로. 토큰은 이 브라우저에만 저장)
      ===================================================== */
   const SP_CLIENT = lsGet('lyrics-sp-client') || '962c2ac6253c47a3a696548fcb352917';   // Spotify 개발자 대시보드의 Client ID (공개 값)
+  const SP_SCOPE = 'user-read-currently-playing user-modify-playback-state';
   const SP_TOKEN = 'lyrics-spotify', SP_FOLLOW = 'lyrics-sp-follow', SP_PENDING = 'lyrics-sp-pending';
   const sp = {
     tok: (() => { try { return JSON.parse(lsGet(SP_TOKEN)); } catch { return null; } })(),
@@ -2224,7 +2225,7 @@
     last: null,        // { id, title, artist, progress(초), at(performance.now), playing }
     searchedId: null,  // 마지막으로 자동 검색한 곡
     offset: 0,         // 사용자가 ±0.5로 맞춘 차이 (곡이 바뀌면 0)
-    busy: false, timer: 0, waitUntil: 0,
+    busy: false, timer: 0, waitUntil: 0, cmdAt: 0,
   };
   const spB64 = (buf) => btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
   async function spConnect() {
@@ -2237,7 +2238,7 @@
     location.href = 'https://accounts.spotify.com/authorize?' + new URLSearchParams({
       client_id: SP_CLIENT, response_type: 'code', redirect_uri: redirect,
       code_challenge_method: 'S256', code_challenge: challenge, state: st,
-      scope: 'user-read-currently-playing',
+      scope: SP_SCOPE,
     });
   }
   function spDisconnect(msg) {
@@ -2268,6 +2269,7 @@
       const t0 = performance.now();
       const r = await fetch('https://api.spotify.com/v1/me/player/currently-playing', { headers: { Authorization: 'Bearer ' + token } });
       const t1 = performance.now();
+      if (t0 < sp.cmdAt) return;   // 재생/멈춤 명령 전에 보낸 확인이면 옛 상태라 무시
       if (r.status === 401) { sp.tok.exp = 0; return; }
       if (r.status === 429) { sp.waitUntil = Date.now() + (Number(r.headers.get('Retry-After')) || 30) * 1000; return; }
       const j = r.status === 200 ? await r.json().catch(() => null) : null;
@@ -2300,7 +2302,28 @@
     const target = spNow() + sp.offset;
     if (sp.last.playing !== sync.playing) playSync(sp.last.playing);
     if (Math.abs(syncPos() - target) > 0.35) setPos(target);
-    $('#sy-hint').textContent = 'Spotify 재생 위치에 맞춰 가사가 따라가요. 어긋나면 아래 막대의 ±0.5나 부르는 줄을 누르세요.';
+    $('#sy-hint').textContent = 'Spotify 재생 위치에 맞춰 가사가 따라가요. 아래 막대의 ▶/❚❚는 Spotify도 같이 멈추고, 어긋나면 ±0.5나 부르는 줄을 누르세요.';
+  }
+  // 미니 플레이어의 ▶/❚❚로 Spotify도 재생·멈춤 (Premium 필요)
+  async function spTogglePlay() {
+    if (!(sp.tok.scope || '').includes('user-modify-playback-state')) {
+      if (confirm('여기서 Spotify를 재생·멈춤하려면 Spotify를 한 번 다시 연결해야 해요. 지금 연결할까요?')) spConnect();
+      return;
+    }
+    const want = !sp.last.playing;
+    try {
+      const token = await spAccess();
+      if (!token) return;
+      sp.cmdAt = performance.now();
+      const r = await fetch('https://api.spotify.com/v1/me/player/' + (want ? 'play' : 'pause'), { method: 'PUT', headers: { Authorization: 'Bearer ' + token } });
+      if (r.ok) {
+        sp.last = { ...sp.last, progress: spNow(), at: performance.now(), playing: want };
+        spApply(); spPaint(); return;
+      }
+      toast(r.status === 404 ? '재생 중인 기기를 찾지 못했어요. Spotify 앱을 열어 주세요'
+        : r.status === 403 ? 'Spotify가 이 명령을 막았어요 (Premium 계정만 돼요)'
+        : r.status === 401 ? 'Spotify 연결을 다시 해 주세요' : 'Spotify에 명령을 보내지 못했어요');
+    } catch { toast('네트워크 오류로 Spotify에 명령을 보내지 못했어요'); }
   }
   function spNudge(d) { sp.offset += d; setPos(syncPos() + d); }
   function spAfterSetup() { if (sp.last) spApply(); }
