@@ -212,6 +212,9 @@
   .track .tly { font-size: .72rem; font-weight: 700; }
   .track .has { color: #1a8f3c; background: #e6f6ea; border-radius: 99px; padding: 2px 8px; }
   .track .no { color: var(--faint); }
+  .track .tprog { display: inline-block; margin-top: 3px; font-size: .7rem; font-weight: 700; color: var(--accent, #e94560); background: rgba(233,69,96,.09); border-radius: 99px; padding: 1px 8px; }
+  .track .tprog.full { color: #1a8f3c; background: #e6f6ea; }
+  .album-prog { color: var(--muted); font-size: .85rem; margin-top: 10px; }
   .spinner.sm { width: 10px; height: 10px; border-width: 2px; margin: 0; }
   .act-slot { display: contents; }
   .btn.fav.on { color: #c98a00; background: #fff4d6; }
@@ -761,7 +764,21 @@
   }
   const itunes = (term, limit = 25, country = 'jp') =>
     getJSON(`https://itunes.apple.com/search?term=${enc(term)}&country=${country}&entity=song&limit=${limit}`).then((j) => j.results || []);
-  const lrclib = (params) => getJSON('https://lrclib.net/api/search?' + new URLSearchParams(params));
+  // LRCLIB는 요청이 한꺼번에 몰리면 429(너무 많음)로 거절해서, 동시에 2개까지만 보내고 거절되면 잠깐 쉬었다 다시 보냄
+  const lrcQ = { active: 0, wait: [] };
+  async function lrclib(params) {
+    while (lrcQ.active >= 2) await new Promise((res) => lrcQ.wait.push(res));
+    lrcQ.active++;
+    try {
+      for (let i = 0; ; i++) {
+        try { return await getJSON('https://lrclib.net/api/search?' + new URLSearchParams(params)); }
+        catch (e) {
+          if (i >= 3 || !/429/.test(e.message)) throw e;
+          await new Promise((res) => setTimeout(res, 700 * (i + 1) + Math.random() * 300));
+        }
+      }
+    } finally { lrcQ.active--; lrcQ.wait.shift()?.(); }
+  }
   const bigArt = (u) => (u ? u.replace(/\/\d+x\d+bb\./, '/600x600bb.') : '');
 
   async function resolveSong(title, artist) {
@@ -1047,12 +1064,12 @@
     $('#lyrics-meta').textContent = [a.name, a.artist, a.year && `${a.year}년`, `${tracks.length}곡`].filter(Boolean).join(' · ');
     const multiDisc = new Set(tracks.map((t) => t.disc)).size > 1;
     let lastDisc = null;
-    $('#lyrics-out').innerHTML = `<div class="tracks">${tracks.map((t, i) => {
+    $('#lyrics-out').innerHTML = `<div class="album-prog" id="album-prog"></div><div class="tracks">${tracks.map((t, i) => {
       const disc = multiDisc && t.disc !== lastDisc ? `<div class="disc">디스크 ${t.disc}</div>` : '';
       lastDisc = t.disc;
       return `${disc}<button class="track" type="button" data-t="${i}">
         <span class="tno">${t.no}</span>
-        <span class="tt jp">${esc(t.title)}${t.artist !== a.artist ? `<small>${esc(t.artist)}</small>` : ''}</span>
+        <span class="tt jp">${esc(t.title)}${t.artist !== a.artist ? `<small>${esc(t.artist)}</small>` : ''}<span id="tpg-${i}"></span></span>
         <span class="tly" id="tly-${i}"><span class="spinner sm"></span></span>
         <span class="tdur">${fmtDur(t.dur)}</span>
       </button>`;
@@ -1064,6 +1081,9 @@
       window.scrollTo({ top: 0, behavior: 'smooth' });
     }));
     checkAlbumLyrics(result);
+    const r = result;
+    drawAlbumProgress(r);
+    pullAlbumNotes(r).then(() => drawAlbumProgress(r)).catch(() => {});
   }
   // 수록곡마다 가사가 있는지 미리 확인 (한 번에 3곡씩)
   async function checkAlbumLyrics(r) {
@@ -1084,14 +1104,161 @@
     await Promise.all([worker(), worker(), worker()]);
   }
 
+  /* ---------- 앨범 단위: 곡별 번역 진행도 + 앨범 번역본 파일(HTML) ---------- */
+  const NOTE_PRE = 'lyrics-notes:';
+  const noteKeyOf = (title, artist) => fuzzyKey(title) + '|' + fuzzyKey(artist);
+  function readNote(key) {
+    try { const n = JSON.parse(localStorage.getItem(NOTE_PRE + key)); return Array.isArray(n?.draft) ? n : null; } catch { return null; }
+  }
+  const noteDone = (n) => (n ? n.draft.filter((d) => d && d.trim()).length : 0);
+  // 앨범의 곡 제목과 가사 화면의 곡 제목이 조금 다를 수 있어서(리마스터 표기 등) 비슷한 제목도 찾음
+  function findNoteKey(title, artist) {
+    const k = noteKeyOf(title, artist);
+    if (readNote(k)) return k;
+    const a = fuzzyKey(artist);
+    for (const full of Object.keys(localStorage)) {
+      if (!full.startsWith(NOTE_PRE)) continue;
+      const [t2, a2] = full.slice(NOTE_PRE.length).split('|');
+      if (a2 === a && sim(fuzzyKey(title), t2) >= 0.85) return full.slice(NOTE_PRE.length);
+    }
+    return k;
+  }
+  // 로그인했으면 계정에 있는 이 앨범 가수의 번역을 먼저 받아 둠 (다른 기기에서 한 번역도 보이게)
+  async function pullAlbumNotes(r) {
+    if (!sb || !user) return;
+    const artists = new Set(r.tracks.map((t) => fuzzyKey(t.artist)).concat(fuzzyKey(r.album.artist)));
+    const { data, error } = await sb.from('notes').select('song_key, draft, updated_at');
+    if (error || !data) return;
+    for (const row of data) {
+      if (!Array.isArray(row.draft) || !artists.has(row.song_key.split('|')[1])) continue;
+      const loc = readNote(row.song_key), at = Date.parse(row.updated_at) || 1;
+      if (loc && (loc.at || 0) >= at) continue;
+      const mt = loc?.mt?.length === row.draft.length ? loc.mt : Array(row.draft.length).fill('');
+      lsSet(NOTE_PRE + row.song_key, JSON.stringify({ ...(loc || {}), mt, draft: row.draft, at }));
+    }
+  }
+  function drawAlbumProgress(r) {
+    if (result !== r) return;
+    let started = 0;
+    r.tracks.forEach((t, i) => {
+      const n = readNote(findNoteKey(t.title, t.artist)), d = noteDone(n);
+      const el = document.getElementById('tpg-' + i);
+      if (d) started++;
+      if (el) el.innerHTML = d ? `<span class="tprog${n.total && d >= n.total ? ' full' : ''}">번역 ${n.total ? `${Math.min(d, n.total)}/${n.total}` : d}줄</span>` : '';
+    });
+    const m = $('#album-prog');
+    if (m) m.textContent = started ? `번역한 곡 ${started}/${r.tracks.length}` : '아직 번역한 곡이 없어요';
+  }
+
+  async function exportAlbum() {
+    const r = result;
+    if (r?.status !== 'album') return;
+    const btn = $('#album-export');
+    let done = 0;
+    const label = () => { if (btn) btn.textContent = `가져오는 중… ${done}/${r.tracks.length}`; };
+    if (btn) btn.disabled = true;
+    label();
+    try {
+      await pullAlbumNotes(r).catch(() => {});
+      const songs = [];
+      let next = 0;
+      const worker = async () => {
+        while (next < r.tracks.length) {
+          const i = next++, t = r.tracks[i];
+          const s0 = song(t.title, t.artist);   // 곡을 눌러 열 때와 같은 방법으로 가사를 찾음 → 같은 가사, 같은 번역 키
+          let lyrics = '', key = '';
+          try {
+            const s = await resolveSong(s0.title.trim(), s0.artist.trim());
+            if (s.status === 'found') { lyrics = s.lyrics; key = noteKeyOf(s.song.title, s.song.artist); }
+          } catch { /* 이 곡은 가사 없이 */ }
+          if (!key || !readNote(key)) key = findNoteKey(t.title, t.artist);
+          songs[i] = { t, lyrics, note: readNote(key) };
+          done++; label();
+        }
+      };
+      await Promise.all([worker(), worker()]);
+      const a = r.album;
+      const blob = new Blob([albumHtml(a, songs)], { type: 'text/html;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const link = Object.assign(document.createElement('a'), { href: url, download: `${a.name} - ${a.artist} 번역.html`.replace(/[\\/:*?"<>|]/g, '_') });
+      document.body.append(link); link.click(); link.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 10000);
+      const n = songs.filter((s) => noteDone(s.note)).length;
+      toast(`앨범 번역본을 저장했어요 (번역한 곡 ${n}/${songs.length})`);
+    } catch { toast('번역본을 만들지 못했어요'); }
+    finally { if (btn) { btn.disabled = false; btn.textContent = '📥 앨범 번역본 저장'; } }
+  }
+
+  function albumHtml(a, songs) {
+    const today = new Date().toLocaleDateString('ko-KR');
+    const toc = songs.map((s, i) => {
+      const d = noteDone(s.note);
+      return `<li><a href="#s${i + 1}"><span class="no">${s.t.no}</span><span class="jp">${esc(s.t.title)}</span>${d ? '<em>번역함</em>' : ''}</a></li>`;
+    }).join('');
+    const body = songs.map((s, i) => {
+      const lines = s.lyrics ? s.lyrics.split('\n') : [];
+      const ok = !!s.note && s.note.draft.length === lines.length;
+      const total = lines.filter((l) => l.trim()).length;
+      const d = ok ? lines.reduce((c, l, j) => c + (l.trim() && s.note.draft[j]?.trim() ? 1 : 0), 0) : 0;
+      const meta = [s.t.artist !== a.artist ? esc(s.t.artist) : '', lines.length ? `번역 ${d}/${total}줄` : '',
+        s.note && lines.length && !ok ? '가사 버전이 달라 번역을 붙이지 못했어요' : ''].filter(Boolean).join(' · ');
+      const table = lines.length
+        ? `<table>${lines.map((l, j) => (l.trim()
+          ? `<tr><td class="jp">${esc(l)}</td><td>${ok ? esc(s.note.draft[j] || '') : ''}</td></tr>`
+          : '<tr class="gap"><td colspan="2"></td></tr>')).join('')}</table>`
+        : '<p class="none">공개 가사 데이터베이스에서 가사를 찾지 못했어요.</p>';
+      return `<section id="s${i + 1}"><h2><span class="no">${s.t.no}</span><span class="jp">${esc(s.t.title)}</span></h2>${meta ? `<p class="meta">${meta}</p>` : ''}${table}</section>`;
+    }).join('');
+    return `<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>${esc(a.name)} · ${esc(a.artist)} — 번역</title>
+<style>
+  :root { --ink: #1d1d1f; --muted: #6e6e73; --line: #e5e5ea; --accent: #e94560; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #f5f5f7; color: var(--ink); font: 15px/1.7 -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Noto Sans KR", sans-serif; }
+  .jp { font-family: "Hiragino Sans", "Yu Gothic", "Noto Sans JP", sans-serif; }
+  .wrap { max-width: 880px; margin: 0 auto; padding: 32px 16px 64px; }
+  header { display: flex; gap: 20px; align-items: center; margin-bottom: 24px; }
+  header img { width: 120px; height: 120px; border-radius: 12px; object-fit: cover; box-shadow: 0 8px 24px rgba(0,0,0,.15); }
+  header h1 { margin: 0 0 4px; font-size: 1.7rem; line-height: 1.3; }
+  header p { margin: 0; color: var(--muted); }
+  .card { background: #fff; border-radius: 16px; padding: 20px 22px; margin-bottom: 16px; }
+  ol.toc { list-style: none; margin: 0; padding: 0; columns: 2; column-gap: 24px; }
+  ol.toc a { display: flex; gap: 10px; padding: 4px 0; color: inherit; text-decoration: none; break-inside: avoid; }
+  ol.toc .no { color: var(--muted); min-width: 1.6em; text-align: right; }
+  ol.toc em { margin-left: auto; font-style: normal; font-size: .75rem; color: #1a8f3c; }
+  section { background: #fff; border-radius: 16px; padding: 22px; margin-bottom: 16px; break-inside: avoid-page; }
+  h2 { display: flex; gap: 12px; align-items: baseline; margin: 0 0 4px; font-size: 1.25rem; }
+  h2 .no { color: var(--accent); font-size: 1rem; }
+  .meta { margin: 0 0 12px; color: var(--muted); font-size: .85rem; }
+  table { width: 100%; border-collapse: collapse; }
+  td { width: 50%; padding: 5px 10px 5px 0; vertical-align: top; border-top: 1px solid var(--line); }
+  tr.gap td { border: 0; height: 12px; padding: 0; }
+  .none { color: var(--muted); }
+  footer { color: var(--muted); font-size: .8rem; text-align: center; margin-top: 24px; }
+  @media (max-width: 600px) { header img { width: 84px; height: 84px; } ol.toc { columns: 1; } td { display: block; width: auto; border: 0; padding: 0; } td + td { color: #3a3a3c; padding-bottom: 8px; border-bottom: 1px solid var(--line); } }
+  @media print { body { background: #fff; } .card, section { padding: 0 0 12px; border-radius: 0; } section { break-before: page; } a { color: inherit; } }
+</style></head>
+<body><div class="wrap">
+<header>${a.art ? `<img src="${esc(a.art)}" alt="">` : ''}<div><h1 class="jp">${esc(a.name)}</h1><p class="jp">${esc(a.artist)}${a.year ? ` · ${esc(a.year)}년` : ''} · ${songs.length}곡</p></div></header>
+<div class="card"><ol class="toc">${toc}</ol></div>
+${body}
+<footer>가사 찾기(ilbongasachat.com)에서 ${today}에 저장한 개인 공부용 번역본 · 가사 출처: LRCLIB</footer>
+</div></body></html>`;
+  }
+
   /* ---------- 곡 카드의 버튼: 즐겨찾기, 앨범 수록곡 보기 ---------- */
   function renderActions() {
     const slot = $('#act-slot'); if (!slot) return;
     const f = currentFav();
     const albumId = result?.status !== 'album' ? result?.song?.albumId : null;
-    slot.innerHTML = `${f ? `<button class="btn fav${isFav(f) ? ' on' : ''}" type="button" id="fav-btn">${isFav(f) ? '★ 즐겨찾기됨' : '☆ 즐겨찾기'}</button>` : ''}
+    const isAlbum = result?.status === 'album';
+    const favLabel = isAlbum ? (isFav(f) ? '★ 저장한 앨범' : '☆ 앨범 저장') : (isFav(f) ? '★ 즐겨찾기됨' : '☆ 즐겨찾기');
+    slot.innerHTML = `${f ? `<button class="btn fav${isFav(f) ? ' on' : ''}" type="button" id="fav-btn" ${isAlbum ? 'title="즐겨찾기에 앨범을 넣어 두고, 곡별 번역 진행도를 볼 수 있어요"' : ''}>${favLabel}</button>` : ''}
+      ${isAlbum ? `<button class="btn" type="button" id="album-export" title="수록곡 전체의 원문과 내 번역을 HTML 파일 하나로 내려받아요 (인쇄하면 PDF로도 저장)">📥 앨범 번역본 저장</button>` : ''}
       ${albumId ? `<button class="btn" type="button" id="open-album">💿 앨범 수록곡 보기</button>` : ''}`;
     $('#fav-btn')?.addEventListener('click', () => { toggleFav(currentFav()); renderActions(); });
+    $('#album-export')?.addEventListener('click', exportAlbum);
     $('#open-album')?.addEventListener('click', () => {
       state = { kind: 'album', title: result.song.album ? albumName(result.song.album) : '', artist: result.song.artist, albumId, reason: `「${result.song.title}」이 실린 앨범이에요.` };
       renderNow(); search(false);
@@ -1285,6 +1452,8 @@
     try { n = JSON.parse(localStorage.getItem(notesKey)); } catch { /* 없음 */ }
     const len = lyricLines().length;
     if (!n || !Array.isArray(n.draft) || n.draft.length !== len) n = { mt: Array(len).fill(''), draft: Array(len).fill('') };
+    const total = len ? lyricLines().filter((l) => l.trim()).length : 0;
+    if (n.total !== total) { n.total = total; if (n.draft.some((d) => d && d.trim())) lsSet(notesKey, JSON.stringify(n)); }   // 앨범 진행도용 줄 수
     notes = n;
     pullNote();
   }
@@ -1965,7 +2134,7 @@
     list = on ? list.filter((x) => favId(x) !== favId(f)) : [f, ...list];
     try { localStorage.setItem(FAV_KEY, JSON.stringify(list)); } catch { /* 저장 불가 */ }
     pushUserData();
-    toast(on ? '즐겨찾기에서 뺐어요' : '즐겨찾기에 넣었어요');
+    toast(f.type === 'album' ? (on ? '저장한 앨범에서 뺐어요' : '앨범을 저장했어요 (왼쪽 즐겨찾기)') : (on ? '즐겨찾기에서 뺐어요' : '즐겨찾기에 넣었어요'));
     drawFavs();
   }
   function openFav(f) {
