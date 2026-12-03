@@ -61,6 +61,27 @@
   .side-item .ico { color: var(--accent); width: 18px; text-align: center; flex: none; }
   .side-item .t { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .side-empty { color: var(--muted); font-size: .8rem; padding: 4px 8px; }
+  .side-toggle { display: flex; align-items: center; gap: 6px; width: 100%; background: none; border: 0; cursor: pointer; text-align: left; font-family: inherit; }
+  .chev { display: inline-block; transition: transform .15s; font-weight: 400; }
+  [aria-expanded="true"] > .chev { transform: rotate(90deg); }
+  .shelf-toggle { display: inline-flex; align-items: center; gap: 8px; background: none; border: 0; padding: 0; cursor: pointer; color: inherit; font: inherit; }
+  .shelf-toggle .chev { color: var(--muted); font-size: 1.2rem; }
+  .album-nav { position: relative; display: flex; align-items: center; gap: 6px; margin: 0 0 14px; }
+  .album-nav > button { border: 1px solid var(--line); background: rgba(255,255,255,.7); border-radius: 99px; height: 34px; cursor: pointer; color: inherit; font: inherit; font-size: .85rem; }
+  .album-nav .an-step { width: 34px; display: grid; place-items: center; padding: 0; }
+  .album-nav .an-step:disabled { opacity: .35; cursor: default; }
+  .album-nav .an-mid { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; padding: 0 14px; text-align: left; }
+  .album-nav .an-mid .jp { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+  .album-nav .an-mid b { color: var(--muted); font-weight: 600; font-variant-numeric: tabular-nums; }
+  .an-list { position: absolute; z-index: 20; top: 40px; left: 40px; right: 40px; max-height: 340px; overflow: auto; background: #fff; border: 1px solid var(--line); border-radius: 14px; box-shadow: 0 14px 40px rgba(0,0,0,.14); padding: 6px; }
+  .an-list button { display: flex; gap: 10px; width: 100%; border: 0; background: none; padding: 7px 10px; border-radius: 8px; cursor: pointer; text-align: left; font: inherit; font-size: .9rem; color: inherit; }
+  .an-list button:hover { background: var(--card-hover); }
+  .an-list button.cur { color: var(--accent); font-weight: 700; }
+  .an-list .n { color: var(--muted); min-width: 1.6em; text-align: right; }
+  .an-list .all { color: var(--muted); border-top: 1px solid var(--line); border-radius: 0 0 8px 8px; margin-top: 4px; }
+  .player .p-trk { display: flex; gap: 0; flex: none; }
+  .player .p-trk .p-ic { display: grid; place-items: center; }
+  .player .p-trk .p-ic:disabled { opacity: .3; cursor: default; }
 
   /* ---------- 메인 ---------- */
   main { min-width: 0; padding: 0 0 140px; }
@@ -382,7 +403,7 @@
   .head-btn { background: var(--pane); border-color: var(--pane-line); box-shadow: 0 1px 4px rgba(0,0,0,.06); }
 
   .hero { text-align: center; padding: 44px 0 6px; }
-  .hero h1 { font-size: 2.3rem; margin: 0 0 8px; }
+  .hero h1 { font-size: 2.3rem; margin: 0 0 22px; }
   .hero-sub { margin: 0 auto 22px; color: var(--muted); font-size: .95rem; max-width: 34em; }
   .hero .search, .hero .tip, .wrap > .keybanner, .wrap > .ocr { max-width: 680px; margin-left: auto; margin-right: auto; }
   .hero .search { text-align: left; }
@@ -462,14 +483,16 @@
   <aside class="sidebar">
     <div class="brand"><span class="logo">♪</span>가사 찾기</div>
     <button class="side-item active" type="button" id="nav-search"><span class="ico"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg></span><span class="t">검색</span></button>
-    <div class="side-label">최근 검색</div>
-    <div id="side-history"></div>
+    <button class="side-label side-toggle" type="button" id="hist-toggle" aria-expanded="false">최근 검색<span class="chev">›</span></button>
+    <div id="side-history" hidden></div>
     <div class="side-label">즐겨찾기</div>
     <div id="side-favs"></div>
+    <div class="side-label">저장한 앨범</div>
+    <div id="side-albums"></div>
     <div class="side-label" id="acct-label" hidden>계정</div>
     <button class="side-item" type="button" id="acct-btn" hidden><span class="ico"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg></span><span class="t" id="acct-name">로그인</span></button>
     <div class="side-label">설정</div>
-    <button class="side-item" type="button" data-open-keys><span class="ico"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="15" r="4"/><path d="m10.8 12.2 8.7-8.7M16.5 6.5l2.5 2.5M14 9l2 2"/></svg></span><span class="t">API 키 설정</span><span class="dot" data-key-dot hidden></span></button>
+    <button class="side-item" type="button" data-open-keys><span class="ico"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="15" r="4"/><path d="m10.8 12.2 8.7-8.7M16.5 6.5l2.5 2.5M14 9l2 2"/></svg></span><span class="t">API 키</span><span class="dot" data-key-dot hidden></span></button>
   </aside>
 
   <main>
@@ -485,29 +508,26 @@
       </button>
       <button class="head-btn" type="button" data-open-keys title="DeepL·Claude API 키 넣기">
         <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="15" r="4"/><path d="m10.8 12.2 8.7-8.7M16.5 6.5l2.5 2.5M14 9l2 2"/></svg>
-        <span class="hb-t">API 키 설정</span><span class="dot" data-key-dot hidden></span>
+        <span class="hb-t">API 키</span><span class="dot" data-key-dot hidden></span>
       </button>
       </div>
     </div>
     <div class="wrap">
     <section class="hero">
     <h1>어떤 노래를 찾으세요?</h1>
-    <p class="hero-sub">제목·가수·링크·스크린샷, 무엇이든 넣으면 가사와 번역 공부 화면을 열어 드려요.</p>
     <div class="search">
       <span class="mag"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg></span>
-      <textarea id="q" rows="1" class="jp" placeholder="제목, 가수, 링크… 아무거나 붙여넣거나 스크린샷을 올리세요"></textarea>
+      <textarea id="q" rows="1" class="jp" placeholder="제목 · 가수 · 링크"></textarea>
       <button class="icon-btn" type="button" id="clear" title="지우기" hidden><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
-      <button class="pick-btn" type="button" id="pick" title="스크린샷 이미지 올리기">
+      <button class="pick-btn" type="button" id="pick" title="스크린샷 올리기 (Ctrl+V로 붙여넣기도 돼요)">
         <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="9" cy="10" r="1.8"/><path d="m21 16-5-5-9 9"/></svg>
-        <span>스크린샷</span>
       </button>
       <input type="file" id="file" accept="image/*" hidden>
     </div>
-    <p class="tip">스크린샷은 <kbd>Ctrl</kbd>+<kbd>V</kbd>로 붙여넣거나 화면에 끌어다 놓으세요.</p>
     </section>
     <div class="keybanner" id="keybanner" hidden>
-      <span>자동 직역과 「어색한 곳 찾기」를 쓰려면 <b>DeepL·Claude API 키</b>를 한 번만 넣어 주세요.</span>
-      <button class="btn primary" type="button" data-open-keys>API 키 넣기</button>
+      <span>번역 도구를 쓰려면 API 키가 필요해요.</span>
+      <button class="btn primary" type="button" data-open-keys>키 넣기</button>
     </div>
 
     <div id="ocr" class="ocr" hidden>
@@ -521,11 +541,12 @@
       <div class="lyrics-head">
         <div><h2 id="lyrics-h">가사</h2><div class="meta jp" id="lyrics-meta"></div></div>
         <div class="lyrics-tools" id="lyrics-tools" hidden>
-          <button class="btn" type="button" id="btn-mt" title="DeepL로 빠르게 직역 (무료 한도 안에서 공짜)">빠른 직역</button>
-          <button class="btn mood-btn" type="button" id="btn-mood" title="Claude가 노래 분위기를 먼저 읽고, 그 말투로 직역해요">✨ 분위기 맞춰 직역</button>
+          <button class="btn" type="button" id="btn-mt" title="DeepL로 빠르게 직역 (무료 한도 안에서 공짜)">직역</button>
+          <button class="btn mood-btn" type="button" id="btn-mood" title="Claude가 노래 분위기를 먼저 읽고, 그 말투로 직역해요">✨ 분위기 직역</button>
           <button class="btn primary" type="button" id="btn-review">✨ 어색한 곳 찾기</button>
         </div>
       </div>
+      <div class="album-nav" id="album-nav" hidden></div>
       <div class="subbar" id="copybar" hidden>
         <button type="button" class="chip" id="yomi-btn" aria-pressed="true" title="일본어 줄 아래에 한글 발음 보기">발음</button>
         <span class="sub-tip" id="sy-hint"></span>
@@ -538,30 +559,32 @@
     </section>
 
     <section id="cands-wrap" class="shelf" hidden>
-      <div class="shelf-head"><div><h2>다른 후보</h2><p>찾던 곡이 아니면 눌러서 바꾸세요.</p></div></div>
+      <div class="shelf-head"><div><h2>다른 후보</h2></div></div>
       <div class="cands" id="cands"></div>
     </section>
 
     <section id="fav-shelf" class="shelf" hidden>
-      <div class="shelf-head"><div><h2>즐겨찾기</h2><p>눌러서 바로 가사나 수록곡을 열어요.</p></div></div>
+      <div class="shelf-head"><div><h2>즐겨찾기</h2></div></div>
       <div class="cands" id="fav-list"></div>
     </section>
 
+    <section id="album-shelf" class="shelf" hidden>
+      <div class="shelf-head"><div><h2>저장한 앨범</h2></div></div>
+      <div class="cands" id="album-list"></div>
+    </section>
+
     <section id="intro" class="shelf">
-      <div class="shelf-head"><div><h2>이렇게 써 보세요</h2><p>눌러 보면 어떻게 인식해서 가사를 찾는지 볼 수 있어요.</p></div></div>
+      <div class="shelf-head"><div><h2>이렇게 써 보세요</h2></div></div>
       <div class="examples" id="examples"></div>
     </section>
 
     <section id="recent" class="shelf" hidden>
-      <div class="shelf-head"><div><h2>최근 검색</h2></div><button type="button" id="clear-history">지우기</button></div>
-      <div class="examples" id="recent-list"></div>
+      <div class="shelf-head"><button type="button" class="shelf-toggle" id="recent-toggle" aria-expanded="false"><h2>최근 검색</h2><span class="chev">›</span></button><button type="button" id="clear-history" hidden>지우기</button></div>
+      <div class="examples" id="recent-list" hidden></div>
     </section>
 
     <footer>
-      가사는 공개 가사 데이터베이스 LRCLIB에서, 곡 정보와 앨범 아트는 Apple의 iTunes 검색에서 가져옵니다.
-      직역은 DeepL, 「어색한 곳 찾기」는 Claude API를 쓰며, <span data-keyplace>두 API 키는 이 컴퓨터의 keys.json에만 저장돼요.</span>
-      한국어 제목은 위키백과에서 일본어 원제를 찾아요. 스크린샷 글자 인식은 브라우저 안에서만 처리됩니다.
-      가사 저작권은 각 권리자에게 있으니 개인 공부용으로만 써 주세요.
+      가사 LRCLIB · 곡 정보 iTunes · 개인 공부용으로만 써 주세요
     </footer>
     </div>
   </main>
@@ -572,6 +595,10 @@
     <div class="mini" id="p-art"></div>
     <div class="meta"><b class="jp" id="p-title"></b><span class="jp" id="p-sub"></span></div>
   </button>
+  <div class="p-trk" id="p-trk" hidden>
+    <button type="button" class="p-ic" id="p-prev" title="이전 곡"><svg viewBox="0 0 24 24" width="15" height="15" fill="currentColor"><path d="M7 5h2v14H7zM20 5v14L10 12z"/></svg></button>
+    <button type="button" class="p-ic" id="p-next" title="다음 곡"><svg viewBox="0 0 24 24" width="15" height="15" fill="currentColor"><path d="M15 5h2v14h-2zM4 5v14l10-7z"/></svg></button>
+  </div>
   <div class="p-sync" id="p-sync" hidden>
     <button type="button" class="p-ic" id="sy-reset" title="처음으로">↺</button>
     <button type="button" class="p-ic" data-adj="-0.5" title="가사를 0.5초 늦게">-0.5</button>
@@ -963,11 +990,11 @@
       <div>
         <div class="kind">${KIND_LABEL[state.kind]}</div>
         ${fields}
-        <p class="reason">${esc(state.reason || '')}</p>
+        ${state.reason ? `<p class="reason">${esc(state.reason)}</p>` : ''}
         ${state.fixNote ? `<span class="fixnote jp">✎ ${esc(state.fixNote)}</span>` : ''}
         <div class="actions">
           <span class="act-slot" id="act-slot"></span>
-          ${(state.kind === 'song' || state.kind === 'album') ? '<button class="btn" type="button" id="swap">⇅ 제목·가수 바꾸기</button>' : ''}
+          ${(state.kind === 'song' || state.kind === 'album') ? '<button class="btn" type="button" id="swap" title="제목·가수 바꾸기">⇅</button>' : ''}
           <div class="seg" role="group" aria-label="종류">
             ${['song', 'album', 'phrase', 'lookup'].map((k) => `<button type="button" data-kind="${k}" class="${state.kind === k ? 'on' : ''}">${KIND_LABEL[k]}</button>`).join('')}
           </div>
@@ -980,12 +1007,12 @@
     let t;
     box.querySelectorAll('.field[data-k]').forEach((inp) => inp.addEventListener('input', () => {
       state[inp.dataset.k] = inp.value;
-      state.fixNote = ''; state.albumId = null; state.trackId = null;
+      state.fixNote = ''; state.albumId = null; state.trackId = null; state.nav = null;
       clearTimeout(t); t = setTimeout(() => search(false), 600);
     }));
     $('#swap')?.addEventListener('click', () => {
       [state.title, state.artist] = [state.artist, state.title];
-      state.reason = '제목과 가수를 바꿨어요.'; state.fixNote = ''; state.albumId = null; state.trackId = null;
+      state.reason = ''; state.fixNote = ''; state.albumId = null; state.trackId = null; state.nav = null;
       renderNow(); search(false);
     });
     box.querySelectorAll('[data-kind]').forEach((b) => b.addEventListener('click', () => setKind(b.dataset.kind)));
@@ -1005,8 +1032,9 @@
     const sec = $('#lyrics'), out = $('#lyrics-out'), tools = $('#lyrics-tools'), meta = $('#lyrics-meta');
     stopSync();
     $('#intro').hidden = !!state;
-    $('#fav-shelf').hidden = !!state || !loadFavs().length;
+    drawHomeShelves();
     sec.hidden = !result;
+    drawAlbumNav();
     tools.hidden = true; meta.textContent = '';
     $('#copybar').hidden = true; $('#tx-status').hidden = true; $('#review').hidden = true;
     $('#lyrics-h').textContent = result?.status === 'album' ? '수록곡' : '가사';
@@ -1073,11 +1101,9 @@
         <span class="tly" id="tly-${i}"><span class="spinner sm"></span></span>
         <span class="tdur">${fmtDur(t.dur)}</span>
       </button>`;
-    }).join('')}</div><div class="credit">곡을 누르면 가사와 번역 화면으로 넘어가요. 「가사 있음」은 공개 가사 데이터베이스에 가사가 있는 곡이에요.</div>`;
+    }).join('')}</div>`;
     $('#lyrics-out').querySelectorAll('[data-t]').forEach((b) => b.addEventListener('click', () => {
-      const t = tracks[b.dataset.t];
-      state = { ...song(t.title, t.artist, `앨범 「${a.name}」의 ${t.no}번 곡이에요.`), albumId: a.id };
-      renderNow(); search(false);
+      goTrack({ album: a, tracks }, Number(b.dataset.t));
       window.scrollTo({ top: 0, behavior: 'smooth' });
     }));
     checkAlbumLyrics(result);
@@ -1085,6 +1111,48 @@
     drawAlbumProgress(r);
     pullAlbumNotes(r).then(() => drawAlbumProgress(r)).catch(() => {});
   }
+  /* ---------- 앨범에서 연 곡: 이전/다음 곡, 수록곡 목록 ---------- */
+  function goTrack(nav, i) {
+    const t = nav.tracks[i];
+    if (!t) return;
+    q.value = [t.title, t.artist].filter(Boolean).join('\n');
+    state = { ...song(t.title, t.artist, ''), albumId: nav.album.id, nav: { album: nav.album, tracks: nav.tracks, i } };
+    renderNow(); search(false);
+  }
+  const navStep = (d) => { const n = state?.nav; if (n) goTrack(n, n.i + d); };
+  function drawAlbumNav() {
+    const box = $('#album-nav'), n = state?.nav;
+    const show = !!(n && result && result.status !== 'album');
+    box.hidden = !show;
+    if (!show) { box.innerHTML = ''; return; }
+    const last = n.tracks.length - 1;
+    box.innerHTML = `<button type="button" class="an-step" id="an-prev" title="이전 곡" ${n.i <= 0 ? 'disabled' : ''}><svg viewBox="0 0 24 24" width="15" height="15" fill="currentColor"><path d="M7 5h2v14H7zM20 5v14L10 12z"/></svg></button>
+      <button type="button" class="an-mid" id="an-open" aria-expanded="false"><span class="jp">💿 ${esc(n.album.name)}</span><b>${n.i + 1}/${n.tracks.length}</b><span class="chev">›</span></button>
+      <button type="button" class="an-step" id="an-next" title="다음 곡" ${n.i >= last ? 'disabled' : ''}><svg viewBox="0 0 24 24" width="15" height="15" fill="currentColor"><path d="M15 5h2v14h-2zM4 5v14l10-7z"/></svg></button>
+      <div class="an-list" id="an-list" hidden>${n.tracks.map((t, i) => `<button type="button" data-an="${i}" class="${i === n.i ? 'cur' : ''}"><span class="n">${t.no}</span><span class="jp">${esc(t.title)}</span></button>`).join('')}
+        <button type="button" class="all" id="an-all">앨범 전체 보기</button></div>`;
+    $('#an-prev').addEventListener('click', () => navStep(-1));
+    $('#an-next').addEventListener('click', () => navStep(1));
+    $('#an-open').addEventListener('click', (e) => {
+      const open = $('#an-list').hidden;
+      $('#an-list').hidden = !open; e.currentTarget.setAttribute('aria-expanded', open);
+      if (open) $('#an-list .cur')?.scrollIntoView({ block: 'nearest' });
+    });
+    box.querySelectorAll('[data-an]').forEach((b) => b.addEventListener('click', () => goTrack(n, Number(b.dataset.an))));
+    $('#an-all').addEventListener('click', () => {
+      const a = n.album;
+      q.value = [a.name, a.artist].filter(Boolean).join('\n');
+      state = { kind: 'album', title: a.name, artist: a.artist, albumId: a.id, reason: '' };
+      renderNow(); search(false);
+    });
+  }
+  document.addEventListener('click', (e) => {
+    const l = $('#an-list');
+    if (l && !l.hidden && !e.target.closest('#album-nav')) { l.hidden = true; $('#an-open')?.setAttribute('aria-expanded', 'false'); }
+  });
+  $('#p-prev').addEventListener('click', () => navStep(-1));
+  $('#p-next').addEventListener('click', () => navStep(1));
+
   // 수록곡마다 가사가 있는지 미리 확인 (한 번에 3곡씩)
   async function checkAlbumLyrics(r) {
     let next = 0;
@@ -1098,7 +1166,7 @@
         } catch { /* 확인 실패는 표시만 생략 */ }
         if (result !== r) return;
         const el = document.getElementById('tly-' + i);
-        if (el) el.innerHTML = ok ? '<span class="has">가사 있음</span>' : '<span class="no">가사 없음</span>';
+        if (el) el.innerHTML = ok ? '<span class="has">가사</span>' : '<span class="no">없음</span>';
       }
     };
     await Promise.all([worker(), worker(), worker()]);
@@ -1147,7 +1215,7 @@
       if (el) el.innerHTML = d ? `<span class="tprog${n.total && d >= n.total ? ' full' : ''}">번역 ${n.total ? `${Math.min(d, n.total)}/${n.total}` : d}줄</span>` : '';
     });
     const m = $('#album-prog');
-    if (m) m.textContent = started ? `번역한 곡 ${started}/${r.tracks.length}` : '아직 번역한 곡이 없어요';
+    if (m) m.textContent = started ? `번역 ${started}/${r.tracks.length}곡` : '';
   }
 
   async function exportAlbum() {
@@ -1155,7 +1223,7 @@
     if (r?.status !== 'album') return;
     const btn = $('#album-export');
     let done = 0;
-    const label = () => { if (btn) btn.textContent = `가져오는 중… ${done}/${r.tracks.length}`; };
+    const label = () => { if (btn) btn.textContent = `⏳ ${done}/${r.tracks.length}`; };
     if (btn) btn.disabled = true;
     label();
     try {
@@ -1186,7 +1254,7 @@
       const n = songs.filter((s) => noteDone(s.note)).length;
       toast(`앨범 번역본을 저장했어요 (번역한 곡 ${n}/${songs.length})`);
     } catch { toast('번역본을 만들지 못했어요'); }
-    finally { if (btn) { btn.disabled = false; btn.textContent = '📥 앨범 번역본 저장'; } }
+    finally { if (btn) { btn.disabled = false; btn.textContent = '📥 번역본'; } }
   }
 
   function albumHtml(a, songs) {
@@ -1253,14 +1321,15 @@ ${body}
     const f = currentFav();
     const albumId = result?.status !== 'album' ? result?.song?.albumId : null;
     const isAlbum = result?.status === 'album';
-    const favLabel = isAlbum ? (isFav(f) ? '★ 저장한 앨범' : '☆ 앨범 저장') : (isFav(f) ? '★ 즐겨찾기됨' : '☆ 즐겨찾기');
-    slot.innerHTML = `${f ? `<button class="btn fav${isFav(f) ? ' on' : ''}" type="button" id="fav-btn" ${isAlbum ? 'title="즐겨찾기에 앨범을 넣어 두고, 곡별 번역 진행도를 볼 수 있어요"' : ''}>${favLabel}</button>` : ''}
-      ${isAlbum ? `<button class="btn" type="button" id="album-export" title="수록곡 전체의 원문과 내 번역을 HTML 파일 하나로 내려받아요 (인쇄하면 PDF로도 저장)">📥 앨범 번역본 저장</button>` : ''}
-      ${albumId ? `<button class="btn" type="button" id="open-album">💿 앨범 수록곡 보기</button>` : ''}`;
+    const favLabel = isFav(f) ? (isAlbum ? '★ 저장됨' : '★') : (isAlbum ? '☆ 앨범 저장' : '☆');
+    const favTitle = isAlbum ? '저장한 앨범에 넣기/빼기' : '즐겨찾기에 넣기/빼기';
+    slot.innerHTML = `${f ? `<button class="btn fav${isFav(f) ? ' on' : ''}" type="button" id="fav-btn" title="${favTitle}">${favLabel}</button>` : ''}
+      ${isAlbum ? `<button class="btn" type="button" id="album-export" title="수록곡 전체의 원문과 내 번역을 HTML 파일 하나로 내려받아요 (인쇄하면 PDF로도 저장)">📥 번역본</button>` : ''}
+      ${albumId && !state?.nav ? `<button class="btn" type="button" id="open-album" title="이 곡이 실린 앨범">💿 수록곡</button>` : ''}`;
     $('#fav-btn')?.addEventListener('click', () => { toggleFav(currentFav()); renderActions(); });
     $('#album-export')?.addEventListener('click', exportAlbum);
     $('#open-album')?.addEventListener('click', () => {
-      state = { kind: 'album', title: result.song.album ? albumName(result.song.album) : '', artist: result.song.artist, albumId, reason: `「${result.song.title}」이 실린 앨범이에요.` };
+      state = { kind: 'album', title: result.song.album ? albumName(result.song.album) : '', artist: result.song.artist, albumId, reason: '' };
       renderNow(); search(false);
     });
   }
@@ -1279,6 +1348,9 @@ ${body}
     $('#p-title').textContent = s.title;
     $('#p-sub').textContent = s.artist || '';
     $('#p-sync').hidden = !sync.lines.length;
+    const n = state?.nav, trk = !!(n && result.status !== 'album');
+    $('#p-trk').hidden = !trk;
+    if (trk) { $('#p-prev').disabled = n.i <= 0; $('#p-next').disabled = n.i >= n.tracks.length - 1; }
     $('#p-go').hidden = result.status !== 'found' || sync.lines.length > 0;
   }
   const goLyrics = () => { if (!$('#lyrics').hidden) $('#lyrics').scrollIntoView({ behavior: 'smooth', block: 'start' }); };
@@ -2104,12 +2176,22 @@ ${body}
     renderNow(); search(false);
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }
+  const HIST_OPEN = 'lyrics-hist-open';
+  function paintHistOpen() {
+    const open = lsGet(HIST_OPEN) === '1';
+    $('#side-history').hidden = !open; $('#recent-list').hidden = !open; $('#clear-history').hidden = !open;
+    $('#hist-toggle').setAttribute('aria-expanded', open); $('#recent-toggle').setAttribute('aria-expanded', open);
+  }
+  const toggleHist = () => { lsSet(HIST_OPEN, lsGet(HIST_OPEN) === '1' ? '0' : '1'); paintHistOpen(); };
+  $('#hist-toggle').addEventListener('click', toggleHist);
+  $('#recent-toggle').addEventListener('click', toggleHist);
   function drawHistory() {
     const list = loadHistory();
+    paintHistOpen();
     $('#side-history').innerHTML = list.length
       ? list.map((e, i) => `<button class="side-item" type="button" data-h="${i}"><span class="ico">♪</span><span class="t jp">${esc(e.title)}${e.artist ? ' · ' + esc(e.artist) : ''}</span></button>`).join('')
-      : '<div class="side-empty">아직 없어요</div>';
-    $('#recent').hidden = !list.length;
+      : '<div class="side-empty">없음</div>';
+    $('#recent').hidden = !!state || !list.length;
     $('#recent-list').innerHTML = list.map((e, i) => `<button class="ex" type="button" data-h="${i}"><small>노래</small><pre class="jp">${esc(e.title)}${e.artist ? '\n' + esc(e.artist) : ''}</pre></button>`).join('');
     document.querySelectorAll('[data-h]').forEach((b) => b.addEventListener('click', () => restore(list[b.dataset.h])));
   }
@@ -2134,29 +2216,42 @@ ${body}
     list = on ? list.filter((x) => favId(x) !== favId(f)) : [f, ...list];
     try { localStorage.setItem(FAV_KEY, JSON.stringify(list)); } catch { /* 저장 불가 */ }
     pushUserData();
-    toast(f.type === 'album' ? (on ? '저장한 앨범에서 뺐어요' : '앨범을 저장했어요 (왼쪽 즐겨찾기)') : (on ? '즐겨찾기에서 뺐어요' : '즐겨찾기에 넣었어요'));
+    toast(f.type === 'album' ? (on ? '저장한 앨범에서 뺐어요' : '앨범을 저장했어요') : (on ? '즐겨찾기에서 뺐어요' : '즐겨찾기에 넣었어요'));
     drawFavs();
   }
   function openFav(f) {
     q.value = [f.title, f.artist].filter(Boolean).join('\n');
     state = f.type === 'album'
-      ? { kind: 'album', title: f.title, artist: f.artist, albumId: f.albumId, reason: '즐겨찾기에서 불러온 앨범이에요.' }
-      : song(f.title, f.artist, '즐겨찾기에서 불러왔어요.');
+      ? { kind: 'album', title: f.title, artist: f.artist, albumId: f.albumId, reason: '' }
+      : song(f.title, f.artist, '');
     autosize(); $('#clear').hidden = false;
     renderNow(); search(false);
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }
+  // 곡 즐겨찾기와 저장한 앨범은 따로 보여 줌 (저장은 한 목록이라 계정 동기화는 그대로)
+  function drawHomeShelves() {
+    const list = loadFavs();
+    $('#fav-shelf').hidden = !!state || !list.some((f) => f.type !== 'album');
+    $('#album-shelf').hidden = !!state || !list.some((f) => f.type === 'album');
+    $('#recent').hidden = !!state || !loadHistory().length;
+  }
   function drawFavs() {
     const list = loadFavs();
-    $('#side-favs').innerHTML = list.length
-      ? list.map((f, i) => `<button class="side-item" type="button" data-f="${i}"><span class="ico">${f.type === 'album' ? '💿' : '★'}</span><span class="t jp">${esc(f.title)}${f.artist ? ' · ' + esc(f.artist) : ''}</span></button>`).join('')
-      : '<div class="side-empty">곡 카드의 ☆를 눌러 추가</div>';
-    $('#fav-shelf').hidden = !!state || !list.length;
-    $('#fav-list').innerHTML = list.map((f, i) => `
+    const items = list.map((f, i) => ({ f, i }));
+    const songs = items.filter((x) => x.f.type !== 'album'), albums = items.filter((x) => x.f.type === 'album');
+    const side = (arr, ico, empty) => arr.length
+      ? arr.map(({ f, i }) => `<button class="side-item" type="button" data-f="${i}"><span class="ico">${ico}</span><span class="t jp">${esc(f.title)}${f.artist ? ' · ' + esc(f.artist) : ''}</span></button>`).join('')
+      : `<div class="side-empty">${empty}</div>`;
+    const card = (arr) => arr.map(({ f, i }) => `
       <button class="cand" type="button" data-f="${i}">
         <div class="cover" style="background:${f.art ? `#ddd url('${esc(f.art)}') center/cover` : genBg(f.title)}">${f.art ? '' : esc([...f.title][0] || '♪')}</div>
-        <b class="jp">${f.type === 'album' ? '💿 ' : ''}${esc(f.title)}</b><span class="jp">${esc(f.artist)}</span>
+        <b class="jp">${esc(f.title)}</b><span class="jp">${esc(f.artist)}</span>
       </button>`).join('');
+    $('#side-favs').innerHTML = side(songs, '★', '없음');
+    $('#side-albums').innerHTML = side(albums, '💿', '없음');
+    $('#fav-list').innerHTML = card(songs);
+    $('#album-list').innerHTML = card(albums);
+    drawHomeShelves();
     document.querySelectorAll('[data-f]').forEach((b) => b.addEventListener('click', () => openFav(list[b.dataset.f])));
   }
   $('#nav-search').addEventListener('click', () => { window.scrollTo({ top: 0, behavior: 'smooth' }); q.focus(); });
