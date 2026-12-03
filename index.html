@@ -98,6 +98,11 @@
   .pick-btn { height: 34px; padding: 0 13px; }
   .head-btn svg, .pick-btn svg { color: var(--accent); }
   .head-btn:hover, .pick-btn:hover { border-color: var(--accent); color: var(--accent); }
+  #sp-btn .sp-dot { width: 8px; height: 8px; border-radius: 50%; background: #c7c7cc; flex: none; }
+  #sp-btn.on .sp-dot { background: #1DB954; box-shadow: 0 0 0 3px rgba(29,185,84,.18); }
+  #sp-btn.on.idle .sp-dot { background: #8fd8a8; box-shadow: none; }
+  .sp-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 14px 0 0; padding: 10px 12px; border-radius: 12px; background: rgba(29,185,84,.08); font-size: .86rem; }
+  .sp-row button { border: 0; background: none; color: var(--muted); text-decoration: underline; cursor: pointer; font: inherit; }
   .dot { width: 8px; height: 8px; border-radius: 50%; background: #ff9f0a; flex: none; margin-left: 2px; }
   .search .mag { display: grid; place-items: center; height: 34px; }
   .keybanner {
@@ -468,6 +473,9 @@
     <div class="topbar">
       <div class="topbar-brand"><span class="logo">♪</span>가사 찾기</div>
       <div class="head-btns">
+      <button class="head-btn" type="button" id="sp-btn" hidden title="Spotify에서 듣는 곡을 자동으로 찾고 가사를 맞춰요">
+        <span class="sp-dot"></span><span class="hb-t" id="sp-t">Spotify 연결</span>
+      </button>
       <button class="head-btn" type="button" id="acct-head" hidden title="로그인·계정">
         <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg>
         <span id="acct-head-name">로그인</span>
@@ -584,6 +592,7 @@
     </label>
     <small>「어색한 곳 찾기」에 써요. 누를 때마다 Claude API 사용료가 조금 나가요.</small>
     <label class="k-acct" id="k-acct-row" hidden><input type="checkbox" id="k-acct"><span>내 계정에도 저장<small>다른 기기에서 로그인하면 키가 자동으로 채워져요. 끄면 계정에 저장된 키를 지워요.</small></span></label>
+    <p class="sp-row" id="sp-row" hidden><span>Spotify 연결됨</span><button type="button" id="sp-off">연결 끊기</button></p>
     <div class="sheet-actions">
       <button class="btn" type="button" id="k-cancel">닫기</button>
       <button class="btn primary" type="button" id="k-save">저장</button>
@@ -1572,21 +1581,25 @@
       : '이 곡은 싱크 정보가 없어요.';
     $('#sy-time').textContent = '0:00';
     syncLabel();
+    spAfterSetup();
   }
   $('#sy-play').addEventListener('click', () => playSync(!sync.playing));
-  $('#sy-reset').addEventListener('click', () => { playSync(false); setPos(0); });
-  document.querySelectorAll('.p-sync [data-adj]').forEach((b) => b.addEventListener('click', () => setPos(syncPos() + Number(b.dataset.adj))));
+  $('#sy-reset').addEventListener('click', () => { if (spDriving()) { spNudge(-sp.offset); return; } playSync(false); setPos(0); });
+  document.querySelectorAll('.p-sync [data-adj]').forEach((b) => b.addEventListener('click', () => {
+    if (spDriving()) spNudge(Number(b.dataset.adj)); else setPos(syncPos() + Number(b.dataset.adj));
+  }));
   // 싱크 중에 원문 줄을 누르면 그 줄 시간으로 맞춤 (드래그해서 복사할 때는 무시)
   $('#lyrics-out').addEventListener('click', (e) => {
     const o = e.target.closest('.orig');
     if (!o || !sync.lines.length || !(sync.playing || sync.pos > 0) || String(getSelection())) return;
     const i = Number(o.closest('.row').id.slice(4));
     const hit = sync.lines.find((l) => l.row === i);
-    if (hit) setPos(hit.t);
+    if (hit && spDriving()) spNudge(hit.t - syncPos());
+    else if (hit) setPos(hit.t);
   });
   document.addEventListener('keydown', (e) => {
     if (e.key !== ' ' || !sync.lines.length ||e.target.closest('input, textarea, button, [contenteditable]')) return;
-    e.preventDefault(); playSync(!sync.playing);
+    e.preventDefault(); if (!spDriving()) playSync(!sync.playing);
   });
 
   /* ---------- 발음: 일본어 가사 줄 아래에 한글 발음 (kuromoji로 읽기를 구해 한글로) ---------- */
@@ -2198,6 +2211,128 @@
     $('#acct-modal').hidden = true; toast('계정을 지웠어요');
   });
   initAuth();
+
+  /* =====================================================
+     Spotify: 지금 듣는 곡을 자동으로 찾고, 재생 위치에 가사 싱크를 맞춤
+     (PKCE 로그인 — 비밀 키 없이 브라우저만으로. 토큰은 이 브라우저에만 저장)
+     ===================================================== */
+  const SP_CLIENT = lsGet('lyrics-sp-client') || '';   // Spotify 개발자 대시보드의 Client ID (공개 값)
+  const SP_TOKEN = 'lyrics-spotify', SP_FOLLOW = 'lyrics-sp-follow', SP_PENDING = 'lyrics-sp-pending';
+  const sp = {
+    tok: (() => { try { return JSON.parse(lsGet(SP_TOKEN)); } catch { return null; } })(),
+    follow: lsGet(SP_FOLLOW) !== 'off',
+    last: null,        // { id, title, artist, progress(초), at(performance.now), playing }
+    searchedId: null,  // 마지막으로 자동 검색한 곡
+    offset: 0,         // 사용자가 ±0.5로 맞춘 차이 (곡이 바뀌면 0)
+    busy: false, timer: 0, waitUntil: 0,
+  };
+  const spB64 = (buf) => btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  async function spConnect() {
+    if (!SP_CLIENT) { toast('Spotify 앱이 아직 설정되지 않았어요'); return; }
+    const verifier = spB64(crypto.getRandomValues(new Uint8Array(48)));
+    const challenge = spB64(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier)));
+    const st = spB64(crypto.getRandomValues(new Uint8Array(16)));
+    const redirect = new URL('spotify-callback.html', location.href).href.split(/[?#]/)[0];
+    lsSet(SP_PENDING, JSON.stringify({ verifier, state: st, client: SP_CLIENT, redirect }));
+    location.href = 'https://accounts.spotify.com/authorize?' + new URLSearchParams({
+      client_id: SP_CLIENT, response_type: 'code', redirect_uri: redirect,
+      code_challenge_method: 'S256', code_challenge: challenge, state: st,
+      scope: 'user-read-currently-playing',
+    });
+  }
+  function spDisconnect(msg) {
+    sp.tok = null; sp.last = null; sp.searchedId = null; lsDel(SP_TOKEN);
+    clearInterval(sp.timer); sp.timer = 0;
+    spPaint(); if (msg) toast(msg);
+  }
+  async function spAccess() {
+    const t = sp.tok;
+    if (!t) return null;
+    if (Date.now() < t.exp - 60000) return t.access;
+    const r = await fetch('https://accounts.spotify.com/api/token', {
+      method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: new URLSearchParams({ grant_type: 'refresh_token', refresh_token: t.refresh, client_id: t.client }),
+    });
+    if (!r.ok) { if (r.status === 400 || r.status === 401) spDisconnect('Spotify 연결이 끝났어요. 다시 연결해 주세요.'); return null; }
+    const j = await r.json();
+    sp.tok = { ...t, access: j.access_token, refresh: j.refresh_token || t.refresh, exp: Date.now() + j.expires_in * 1000 };
+    lsSet(SP_TOKEN, JSON.stringify(sp.tok));
+    return sp.tok.access;
+  }
+  async function spPoll() {
+    if (!sp.tok || !sp.follow || document.hidden || sp.busy || Date.now() < sp.waitUntil) return;
+    sp.busy = true;
+    try {
+      const token = await spAccess();
+      if (!token) return;
+      const t0 = performance.now();
+      const r = await fetch('https://api.spotify.com/v1/me/player/currently-playing', { headers: { Authorization: 'Bearer ' + token } });
+      const t1 = performance.now();
+      if (r.status === 401) { sp.tok.exp = 0; return; }
+      if (r.status === 429) { sp.waitUntil = Date.now() + (Number(r.headers.get('Retry-After')) || 30) * 1000; return; }
+      const j = r.status === 200 ? await r.json().catch(() => null) : null;
+      const it = j && j.currently_playing_type === 'track' ? j.item : null;
+      if (!it) { sp.last = null; spPaint(); return; }
+      sp.last = {
+        id: it.id || it.uri, title: it.name, artist: (it.artists || [])[0]?.name || '',
+        progress: (j.progress_ms || 0) / 1000, at: (t0 + t1) / 2, playing: !!j.is_playing,
+      };
+      if (sp.last.id !== sp.searchedId) spSearch(); else spApply();
+      spPaint();
+    } catch { /* 네트워크 오류는 다음 번에 다시 */ }
+    finally { sp.busy = false; }
+  }
+  // 새 곡이 나오면 그 곡으로 검색 (직접 다른 곡을 찾아 두었어도 다음 곡부터 다시 따라감)
+  function spSearch() {
+    const s = sp.last;
+    sp.searchedId = s.id; sp.offset = 0;
+    clearTimeout(timer);
+    q.value = s.artist ? `${s.title}\n${s.artist}` : s.title;
+    state = { ...song(s.title, s.artist, 'Spotify에서 지금 듣는 곡이에요.'), spId: s.id };
+    autosize(); $('#clear').hidden = false;
+    renderNow();
+    search(true);
+  }
+  const spNow = () => { const s = sp.last; return s.progress + (s.playing ? (performance.now() - s.at) / 1000 : 0); };
+  const spDriving = () => !!(sp.tok && sp.follow && sp.last && state?.spId === sp.last.id && sync.lines.length);
+  function spApply() {
+    if (!spDriving()) return;
+    const target = spNow() + sp.offset;
+    if (sp.last.playing !== sync.playing) playSync(sp.last.playing);
+    if (Math.abs(syncPos() - target) > 0.35) setPos(target);
+    $('#sy-hint').textContent = 'Spotify 재생 위치에 맞춰 가사가 따라가요. 어긋나면 아래 막대의 ±0.5나 부르는 줄을 누르세요.';
+  }
+  function spNudge(d) { sp.offset += d; setPos(syncPos() + d); }
+  function spAfterSetup() { if (sp.last) spApply(); }
+  function spPaint() {
+    const b = $('#sp-btn');
+    b.hidden = !SP_CLIENT || !SERVER;
+    $('#sp-row').hidden = !sp.tok;
+    b.classList.toggle('on', !!(sp.tok && sp.follow));
+    b.classList.toggle('idle', !sp.last?.playing);
+    const label = !sp.tok ? 'Spotify 연결' : !sp.follow ? 'Spotify 꺼짐' : sp.last ? 'Spotify 따라가는 중' : 'Spotify 켜짐';
+    $('#sp-t').textContent = label;
+    b.title = !sp.tok ? 'Spotify에서 듣는 곡을 자동으로 찾고 가사를 맞춰요'
+      : sp.follow ? (sp.last ? `지금: ${sp.last.title}${sp.last.artist ? ' · ' + sp.last.artist : ''} (누르면 따라가기 끔)` : '재생 중인 곡이 없어요 (누르면 따라가기 끔)')
+      : '누르면 다시 따라가요';
+  }
+  function spStart() {
+    clearInterval(sp.timer); sp.timer = 0;
+    if (sp.tok && sp.follow) { sp.timer = setInterval(spPoll, 4000); spPoll(); }
+    spPaint();
+  }
+  $('#sp-btn').addEventListener('click', () => {
+    if (!sp.tok) { spConnect(); return; }
+    sp.follow = !sp.follow; lsSet(SP_FOLLOW, sp.follow ? 'on' : 'off');
+    if (!sp.follow) { sp.searchedId = null; if (sync.playing) playSync(false); }
+    toast(sp.follow ? 'Spotify에서 듣는 곡을 따라가요' : 'Spotify 따라가기를 껐어요');
+    spStart();
+  });
+  $('#sp-off').addEventListener('click', () => spDisconnect('Spotify 연결을 끊었어요'));
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) spPoll(); });
+  // 연결 페이지(spotify-callback.html)에서 돌아왔을 때 알림
+  if (lsGet('lyrics-sp-just') === '1') { lsDel('lyrics-sp-just'); toast('Spotify에 연결했어요. 듣는 곡을 따라가요'); }
+  spStart();
 
   const EXAMPLES = [
     { label: '앱 화면 복사 (제목 + 가수)', text: 'ごあいさつ\nカネコアヤノ' },

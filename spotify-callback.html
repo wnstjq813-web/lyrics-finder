@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Spotify 연결 · 가사 찾기</title>
+<style>
+  body { margin: 0; min-height: 100vh; display: grid; place-items: center; background: #f5f5f7; color: #1d1d1f;
+    font: 16px/1.6 -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Noto Sans KR", sans-serif; }
+  .box { max-width: 360px; margin: 16px; padding: 28px; border-radius: 20px; background: #fff; text-align: center; box-shadow: 0 10px 40px rgba(0,0,0,.08); }
+  a { color: #1DB954; font-weight: 700; }
+</style>
+</head>
+<body>
+<div class="box"><p id="msg">Spotify에 연결하는 중이에요…</p><p id="back" hidden><a href="./">가사 찾기로 돌아가기</a></p></div>
+<script>
+// 가사 찾기(index.html)의 「Spotify 연결」에서 넘어온 뒤, 받은 코드를 토큰으로 바꿔 이 브라우저에만 저장하고 돌아감
+(async () => {
+  const fail = (m) => { document.getElementById('msg').textContent = m; document.getElementById('back').hidden = false; };
+  const p = new URLSearchParams(location.search);
+  let pending = null;
+  try { pending = JSON.parse(localStorage.getItem('lyrics-sp-pending')); localStorage.removeItem('lyrics-sp-pending'); } catch { /* 없음 */ }
+  history.replaceState(null, '', location.pathname);   // 주소창에서 코드 지우기
+  if (p.get('error')) return fail(p.get('error') === 'access_denied' ? '연결을 취소했어요.' : 'Spotify 연결에 실패했어요.');
+  if (!pending || !p.get('code') || p.get('state') !== pending.state) return fail('연결 정보가 맞지 않아요. 가사 찾기에서 다시 눌러 주세요.');
+  try {
+    const r = await fetch('https://accounts.spotify.com/api/token', {
+      method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: new URLSearchParams({ grant_type: 'authorization_code', code: p.get('code'), redirect_uri: pending.redirect, client_id: pending.client, code_verifier: pending.verifier }),
+    });
+    if (!r.ok) return fail('Spotify 연결에 실패했어요. 이 계정이 앱 사용자로 등록돼 있는지 확인해 주세요.');
+    const j = await r.json();
+    localStorage.setItem('lyrics-spotify', JSON.stringify({ access: j.access_token, refresh: j.refresh_token, exp: Date.now() + j.expires_in * 1000, client: pending.client }));
+    localStorage.setItem('lyrics-sp-follow', 'on');
+    localStorage.setItem('lyrics-sp-just', '1');
+    location.replace('./');
+  } catch { fail('네트워크 오류로 연결하지 못했어요.'); }
+})();
+</script>
+</body>
+</html>
