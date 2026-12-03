@@ -4,6 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>가사 찾기</title>
+<link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.115.0/+esm" crossorigin>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700;800&family=Noto+Sans+KR:wght@400;500;700;800&display=swap" rel="stylesheet">
@@ -284,6 +285,9 @@
   .sheet label.k-acct input { margin: 3px 0 0; padding: 0; width: auto; flex: none; accent-color: var(--accent); }
   .sheet label.k-acct small { display: block; font-weight: 400; margin-top: 2px; }
   .acct-box { display: grid; gap: 8px; }
+  .sheet label.keep-login { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin-top: 2px; font-weight: 600; cursor: pointer; }
+  .sheet label.keep-login input { margin: 0; padding: 0; width: auto; accent-color: var(--accent); }
+  .sheet label.keep-login small { flex-basis: 100%; font-weight: 400; padding-left: 22px; }
   .btn.login { width: 100%; justify-content: center; padding: 11px; font-size: .9rem; display: flex; gap: 8px; align-items: center; }
   .btn.login.google { background: #fff; border: 1px solid var(--line); color: #1f1f1f; }
   .btn.login.google b { color: #4285f4; font-weight: 900; }
@@ -593,6 +597,7 @@
     <div id="acct-out" class="acct-box">
       <p class="sheet-desc">로그인하면 즐겨찾기·최근 검색·내 번역, 그리고 원하면 API 키도 계정에 저장돼서 다른 기기에서 이어서 쓸 수 있어요.</p>
       <button class="btn login google" type="button" data-login="google"><b>G</b> Google로 계속하기</button>
+      <label class="keep-login"><input type="checkbox" id="keep-login" checked> 로그인 상태 유지<small>끄면 이 탭이나 브라우저를 닫을 때 로그아웃돼요. 공용 PC라면 끄세요.</small></label>
       <small>로그인하면 <a href="privacy.html" target="_blank" rel="noopener">개인정보처리방침</a>에 동의하는 것으로 봐요.</small>
     </div>
     <div id="acct-in" class="acct-box" hidden>
@@ -1982,20 +1987,41 @@
   const SUPABASE_ANON_KEY = 'sb_publishable_TO5ZOJ2m7bwWYwfF4StN9g_ndt7C4e3';   // 공개용 키 — RLS로 보호돼서 페이지에 넣어도 됨
   const SB_SDK = 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.115.0/+esm';
   const LOGIN_PROVIDERS = ['google'];
-  const SYNC_FLAG = 'lyrics-sync-uid';   // 이 브라우저 데이터를 이미 계정에 합쳤는지
-  let sb = null, user = null;
-
-  const who = () => user?.user_metadata?.full_name || user?.user_metadata?.name || user?.email || '내 계정';
-  function setSyncMsg(msg, err = false) { const el = $('#acct-sync'); el.textContent = msg; el.classList.toggle('err', err); }
-  function drawAccount() {
-    $('#acct-name').textContent = user ? who() : '로그인';
-    $('#acct-head-name').textContent = user ? who() : '로그인';
-    $('#acct-out').hidden = !!user; $('#acct-in').hidden = !user;
-    if (user) $('#acct-who').textContent = who();
-  }
   const lsGet = (k) => { try { return localStorage.getItem(k); } catch { return null; } };
   const lsSet = (k, v) => { try { localStorage.setItem(k, v); } catch { /* 저장 불가 */ } };
   const lsDel = (k) => { try { localStorage.removeItem(k); } catch { /* 무시 */ } };
+  const SYNC_FLAG = 'lyrics-sync-uid';   // 이 브라우저 데이터를 이미 계정에 합쳤는지
+  let sb = null, user = null;
+  const KEEP_LOGIN = 'lyrics-keep-login';
+  const keepLogin = () => lsGet(KEEP_LOGIN) !== 'off';
+  const ssGet = (k) => { try { return sessionStorage.getItem(k); } catch { return null; } };
+  const authStorage = {
+    getItem: (k) => ssGet(k) ?? lsGet(k),
+    setItem: (k, v) => {
+      if (keepLogin()) { lsSet(k, v); try { sessionStorage.removeItem(k); } catch { /* 무시 */ } }
+      else { try { sessionStorage.setItem(k, v); } catch { /* 무시 */ } lsDel(k); }
+    },
+    removeItem: (k) => { lsDel(k); try { sessionStorage.removeItem(k); } catch { /* 무시 */ } },
+  };
+  // 로그인 도구가 뜨기 전에도 저장된 로그인으로 이름을 바로 보여 줌 (잠깐 「로그인」으로 보이는 깜빡임 방지)
+  function cachedUser() {
+    try {
+      const v = authStorage.getItem('sb-' + new URL(SUPABASE_URL).hostname.split('.')[0] + '-auth-token');
+      return v ? JSON.parse(v)?.user || null : null;
+    } catch { return null; }
+  }
+
+  let shown = null;   // 화면에 보이는 사용자 (로그인 확인 전에는 저장된 정보)
+  const who = (u = user || shown) => u?.user_metadata?.full_name || u?.user_metadata?.name || u?.email || '내 계정';
+  function setSyncMsg(msg, err = false) { const el = $('#acct-sync'); el.textContent = msg; el.classList.toggle('err', err); }
+  function drawAccount() {
+    const u = user || shown;
+    $('#acct-name').textContent = u ? who(u) : '로그인';
+    $('#acct-head-name').textContent = u ? who(u) : '로그인';
+    $('#acct-out').hidden = !!u; $('#acct-in').hidden = !u;
+    if (u) $('#acct-who').textContent = who(u);
+    $('#keep-login').checked = keepLogin();
+  }
   function mergeBy(a, b, key, max) {
     const seen = new Set(), out = [];
     for (const x of [...a, ...b]) { const k = key(x); if (!seen.has(k)) { seen.add(k); out.push(x); } }
@@ -2007,13 +2033,15 @@
     if (!(WEB && SUPABASE_URL && SUPABASE_ANON_KEY)) return;   // 설정 전에는 계정 메뉴를 숨김
     $('#acct-label').hidden = false; $('#acct-btn').hidden = false; $('#acct-head').hidden = false;
     document.querySelectorAll('[data-login]').forEach((b) => (b.hidden = !LOGIN_PROVIDERS.includes(b.dataset.login)));
+    shown = cachedUser(); drawAccount();
     try {
       const { createClient } = await import(SB_SDK);
-      sb = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, { auth: { flowType: 'pkce', persistSession: true, autoRefreshToken: true, detectSessionInUrl: true } });
-    } catch { $('#acct-name').textContent = '로그인 도구를 못 불러왔어요'; return; }
+      sb = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, { auth: { flowType: 'pkce', persistSession: true, autoRefreshToken: true, detectSessionInUrl: true, storage: authStorage } });
+    } catch { shown = null; drawAccount(); $('#acct-name').textContent = '로그인 도구를 못 불러왔어요'; return; }
     sb.auth.onAuthStateChange((event, session) => {
       const u = session?.user || null;
-      if ((u?.id || null) === (user?.id || null)) return;
+      shown = null;
+      if ((u?.id || null) === (user?.id || null)) { drawAccount(); return; }
       user = u; drawAccount();
       if (user) setTimeout(syncAll, 0);   // 콜백 안에서 바로 DB를 부르지 않음 (Supabase 권장)
     });
@@ -2142,8 +2170,10 @@
   $('#acct-head').addEventListener('click', openAcct);
   $('#acct-close').addEventListener('click', () => ($('#acct-modal').hidden = true));
   $('#acct-modal').addEventListener('click', (e) => { if (e.target.id === 'acct-modal') $('#acct-modal').hidden = true; });
+  $('#keep-login').addEventListener('change', (e) => lsSet(KEEP_LOGIN, e.target.checked ? 'on' : 'off'));
   document.querySelectorAll('[data-login]').forEach((b) => b.addEventListener('click', async () => {
     if (!sb) return;
+    lsSet(KEEP_LOGIN, $('#keep-login').checked ? 'on' : 'off');
     const { error } = await sb.auth.signInWithOAuth({ provider: b.dataset.login, options: { redirectTo: location.origin + location.pathname } });
     if (error) toast('로그인을 시작하지 못했어요');
   }));
@@ -2155,7 +2185,7 @@
   $('#acct-logout').addEventListener('click', async () => {
     const wipe = confirm('이 브라우저에 남은 즐겨찾기·최근 검색·내 번역·API 키도 지울까요?\n(계정에는 그대로 남아요. 공용 PC라면 「확인」)');
     await sb.auth.signOut().catch(() => {});
-    lsDel(SYNC_FLAG); user = null; drawAccount();
+    lsDel(SYNC_FLAG); user = null; shown = null; drawAccount();
     if (wipe) clearLocalData();
     $('#acct-modal').hidden = true; toast('로그아웃했어요');
   });
