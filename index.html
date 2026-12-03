@@ -2216,7 +2216,7 @@
      Spotify: 지금 듣는 곡을 자동으로 찾고, 재생 위치에 가사 싱크를 맞춤
      (PKCE 로그인 — 비밀 키 없이 브라우저만으로. 토큰은 이 브라우저에만 저장)
      ===================================================== */
-  const SP_CLIENT = lsGet('lyrics-sp-client') || '';   // Spotify 개발자 대시보드의 Client ID (공개 값)
+  const SP_CLIENT = lsGet('lyrics-sp-client') || '962c2ac6253c47a3a696548fcb352917';   // Spotify 개발자 대시보드의 Client ID (공개 값)
   const SP_TOKEN = 'lyrics-spotify', SP_FOLLOW = 'lyrics-sp-follow', SP_PENDING = 'lyrics-sp-pending';
   const sp = {
     tok: (() => { try { return JSON.parse(lsGet(SP_TOKEN)); } catch { return null; } })(),
