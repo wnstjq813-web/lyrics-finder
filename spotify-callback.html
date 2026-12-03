@@ -29,7 +29,7 @@
       method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
       body: new URLSearchParams({ grant_type: 'authorization_code', code: p.get('code'), redirect_uri: pending.redirect, client_id: pending.client, code_verifier: pending.verifier }),
     });
-    if (!r.ok) return fail('Spotify 연결에 실패했어요. 이 계정이 앱 사용자로 등록돼 있는지 확인해 주세요.');
+    if (!r.ok) { fail('Spotify 연결에 실패했어요. 이 계정이 아직 등록 전일 수 있어요.'); document.querySelector('#back a').href = './#sp-guide'; document.querySelector('#back a').textContent = '등록 방법 보기'; return; }
     const j = await r.json();
     localStorage.setItem('lyrics-spotify', JSON.stringify({ access: j.access_token, refresh: j.refresh_token, exp: Date.now() + j.expires_in * 1000, client: pending.client, scope: j.scope || '' }));
     localStorage.setItem('lyrics-sp-follow', 'on');

@@ -476,6 +476,80 @@
     .player .sy-time, .player #sy-reset { display: none; }
     .copy-group { margin-left: 0; }
   }
+
+  /* ---------- Spotify 미등록 계정: 알림 + 등록 방법 컷신 ---------- */
+  #sp-btn.warn .sp-dot { background: #ff9f0a; box-shadow: 0 0 0 3px rgba(255,159,10,.22); animation: spPulse 1.6s ease-in-out infinite; }
+  @keyframes spPulse { 50% { box-shadow: 0 0 0 6px rgba(255,159,10,0); } }
+  .sp-notice { position: fixed; left: 50%; top: 70px; z-index: 61; transform: translateX(-50%); display: flex; align-items: center; gap: 2px;
+    background: rgba(29,29,31,.92); color: #fff; border-radius: 99px; box-shadow: 0 12px 34px rgba(0,0,0,.25);
+    backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); animation: spDrop .45s cubic-bezier(.2,.9,.3,1.2); max-width: calc(100% - 24px); }
+  @keyframes spDrop { from { opacity: 0; transform: translate(-50%, -16px) scale(.96); } }
+  .sp-notice button { border: 0; background: none; color: inherit; font: inherit; cursor: pointer; }
+  .sp-notice .go { display: flex; align-items: center; gap: 10px; padding: 10px 6px 10px 16px; font-size: .86rem; font-weight: 600; text-align: left; }
+  .sp-notice .go i { width: 8px; height: 8px; border-radius: 50%; background: #ff9f0a; flex: none; }
+  .sp-notice .go u { text-decoration: none; color: #1ed760; white-space: nowrap; }
+  .sp-notice .x { padding: 10px 14px 10px 8px; opacity: .55; font-size: 1rem; }
+  .sp-notice .x:hover { opacity: 1; }
+
+  .cut { position: fixed; inset: 0; z-index: 90; color: #fff; background: radial-gradient(120% 80% at 50% 40%, #1b1b22 0%, #07070a 70%);
+    font-family: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Noto Sans KR", sans-serif; overflow: hidden; animation: cutIn .5s ease; }
+  @keyframes cutIn { from { opacity: 0; } }
+  .cut.out { animation: cutOut .35s ease forwards; }
+  @keyframes cutOut { to { opacity: 0; } }
+  .cut::before, .cut::after { content: ""; position: absolute; left: 0; right: 0; height: 9vh; background: #000; z-index: 2; animation: barIn .7s cubic-bezier(.7,0,.2,1); }
+  .cut::before { top: 0; } .cut::after { bottom: 0; animation-name: barInB; }
+  @keyframes barIn { from { transform: translateY(-100%); } }
+  @keyframes barInB { from { transform: translateY(100%); } }
+  .cut .glow { position: absolute; width: 60vmax; height: 60vmax; left: 50%; top: 50%; transform: translate(-50%,-50%); border-radius: 50%;
+    background: radial-gradient(circle, rgba(30,215,96,.16), transparent 60%); transition: background .8s; pointer-events: none; }
+  .cut[data-tone="warn"] .glow { background: radial-gradient(circle, rgba(255,159,10,.15), transparent 60%); }
+  .cut[data-tone="accent"] .glow { background: radial-gradient(circle, rgba(233,69,96,.17), transparent 60%); }
+  .cut-skip { position: absolute; top: calc(9vh + 14px); right: 20px; z-index: 3; border: 1px solid rgba(255,255,255,.2); background: rgba(255,255,255,.06);
+    color: rgba(255,255,255,.75); border-radius: 99px; padding: 6px 14px; font: inherit; font-size: .78rem; cursor: pointer; }
+  .cut-skip:hover { color: #fff; background: rgba(255,255,255,.12); }
+  .cut-stage { position: absolute; inset: 9vh 0; display: grid; place-items: center; padding: 56px 20px 84px; overflow-y: auto; }
+  .cut-scene { width: 100%; max-width: 560px; text-align: center; }
+  .cut-scene > * { animation: rise .7s cubic-bezier(.2,.8,.2,1) both; }
+  .cut-scene > :nth-child(2) { animation-delay: .12s; } .cut-scene > :nth-child(3) { animation-delay: .24s; }
+  .cut-scene > :nth-child(4) { animation-delay: .42s; } .cut-scene > :nth-child(5) { animation-delay: .56s; }
+  @keyframes rise { from { opacity: 0; transform: translateY(18px); filter: blur(6px); } }
+  .cut-scene.leave > * { animation: sink .28s ease forwards; }
+  @keyframes sink { to { opacity: 0; transform: translateY(-12px); filter: blur(6px); } }
+  .cut-step { font-size: .72rem; letter-spacing: .32em; color: rgba(255,255,255,.45); font-weight: 700; }
+  .cut-scene h2 { font-size: clamp(1.5rem, 4.4vw, 2.2rem); line-height: 1.3; margin: 12px 0 10px; letter-spacing: -.01em; }
+  .cut-scene p { color: rgba(255,255,255,.7); font-size: .98rem; line-height: 1.7; margin: 0 auto; max-width: 30em; }
+  .cut-scene p b { color: #fff; }
+  .cut-tag { display: inline-block; margin-top: 10px; font-size: .74rem; font-weight: 700; color: #ffb340; border: 1px solid rgba(255,179,64,.4); border-radius: 99px; padding: 2px 10px; }
+  .mock { margin: 26px auto 0; max-width: 400px; text-align: left; background: rgba(255,255,255,.06); border: 1px solid rgba(255,255,255,.12);
+    border-radius: 16px; padding: 14px; font-size: .84rem; box-shadow: 0 20px 60px rgba(0,0,0,.4); }
+  .mock .bar { display: flex; gap: 5px; margin-bottom: 12px; } .mock .bar i { width: 8px; height: 8px; border-radius: 50%; background: rgba(255,255,255,.2); }
+  .mock .row { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 9px 10px; border-radius: 10px; color: rgba(255,255,255,.65); }
+  .mock .row + .row { margin-top: 4px; }
+  .mock .hl { background: rgba(30,215,96,.12); color: #fff; box-shadow: inset 0 0 0 1px rgba(30,215,96,.5); animation: hl 1.8s ease-in-out .9s infinite; }
+  @keyframes hl { 50% { box-shadow: inset 0 0 0 1px rgba(30,215,96,.15), 0 0 24px rgba(30,215,96,.25); } }
+  .mock .hl.warn { background: rgba(255,159,10,.12); box-shadow: inset 0 0 0 1px rgba(255,159,10,.55); animation: none; }
+  .mock .tabs { display: flex; gap: 14px; border-bottom: 1px solid rgba(255,255,255,.1); padding: 0 4px 8px; margin-bottom: 10px; color: rgba(255,255,255,.45); font-size: .78rem; }
+  .mock .tabs b { color: #1ed760; border-bottom: 2px solid #1ed760; padding-bottom: 6px; margin-bottom: -9px; }
+  .mock .in { display: block; border: 1px solid rgba(255,255,255,.16); border-radius: 8px; padding: 8px 10px; margin-top: 6px; color: rgba(255,255,255,.5); }
+  .mock .in.type::after { content: "|"; margin-left: 1px; animation: blink 1s steps(1) infinite; color: #1ed760; }
+  @keyframes blink { 50% { opacity: 0; } }
+  .mock .cta { display: inline-block; margin-top: 10px; background: #1ed760; color: #000; font-weight: 800; border-radius: 99px; padding: 7px 16px; font-size: .8rem; }
+  .mock .path { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; justify-content: center; color: rgba(255,255,255,.8); }
+  .mock .path span { background: rgba(255,255,255,.1); border-radius: 8px; padding: 6px 10px; }
+  .mock .path em { font-style: normal; color: rgba(255,255,255,.35); }
+  .cut-acts { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; margin-top: 22px; }
+  .cut-acts a, .cut-acts button { border: 1px solid rgba(255,255,255,.22); background: rgba(255,255,255,.08); color: #fff; border-radius: 99px;
+    padding: 9px 18px; font: inherit; font-size: .86rem; font-weight: 700; cursor: pointer; text-decoration: none; }
+  .cut-acts .pri { background: #1ed760; border-color: #1ed760; color: #000; }
+  .cut-nav { position: absolute; left: 0; right: 0; bottom: calc(9vh + 18px); z-index: 3; display: flex; align-items: center; justify-content: center; gap: 18px; }
+  .cut-nav button { width: 42px; height: 42px; border-radius: 50%; border: 1px solid rgba(255,255,255,.2); background: rgba(255,255,255,.06); color: #fff; font-size: 1.1rem; cursor: pointer; }
+  .cut-nav button:disabled { opacity: .25; cursor: default; }
+  .cut-nav .next { background: #fff; color: #000; border-color: #fff; }
+  .cut-dots { display: flex; gap: 7px; }
+  .cut-dots i { width: 7px; height: 7px; border-radius: 99px; background: rgba(255,255,255,.25); transition: width .35s, background .35s; }
+  .cut-dots i.on { width: 22px; background: #fff; }
+  @media (max-width: 600px) { .cut::before, .cut::after { height: 6vh; } .cut-stage { inset: 6vh 0; padding-top: 52px; } .cut-skip { top: calc(6vh + 10px); } .cut-nav { bottom: calc(6vh + 12px); } }
+  @media (prefers-reduced-motion: reduce) { .cut *, .cut::before, .cut::after, .sp-notice { animation: none !important; } }
 </style>
 </head>
 <body>
@@ -653,6 +727,20 @@
 
 <div class="drop" id="drop" hidden><div>여기에 스크린샷을 놓으세요</div></div>
 <div class="toast" id="toast" hidden></div>
+<div class="sp-notice" id="sp-notice" hidden role="alert">
+  <button type="button" class="go" id="sp-notice-go"><i></i><span>이 Spotify 계정은 아직 등록 전이에요</span><u>해결 방법 ›</u></button>
+  <button type="button" class="x" id="sp-notice-x" title="닫기" aria-label="닫기">✕</button>
+</div>
+<div class="cut" id="sp-guide" hidden role="dialog" aria-modal="true" aria-label="Spotify 등록 방법">
+  <div class="glow"></div>
+  <button type="button" class="cut-skip" id="cut-skip">닫기 ✕</button>
+  <div class="cut-stage"><div class="cut-scene" id="cut-scene"></div></div>
+  <div class="cut-nav">
+    <button type="button" id="cut-prev" aria-label="이전">‹</button>
+    <div class="cut-dots" id="cut-dots"></div>
+    <button type="button" class="next" id="cut-next" aria-label="다음">›</button>
+  </div>
+</div>
 
 <script>
 (() => {
@@ -2506,7 +2594,7 @@ ${body}
     });
   }
   function spDisconnect(msg) {
-    sp.tok = null; sp.last = null; sp.searchedId = null; lsDel(SP_TOKEN);
+    sp.tok = null; sp.last = null; sp.searchedId = null; sp.unreg = false; $('#sp-notice').hidden = true; lsDel(SP_TOKEN);
     clearInterval(sp.timer); sp.timer = 0;
     spPaint(); if (msg) toast(msg);
   }
@@ -2536,6 +2624,8 @@ ${body}
       if (t0 < sp.cmdAt) return;   // 재생/멈춤 명령 전에 보낸 확인이면 옛 상태라 무시
       if (r.status === 401) { sp.tok.exp = 0; return; }
       if (r.status === 429) { sp.waitUntil = Date.now() + (Number(r.headers.get('Retry-After')) || 30) * 1000; return; }
+      if (r.status === 403) { spUnregistered(); return; }
+      if (sp.unreg) { sp.unreg = false; $('#sp-notice').hidden = true; toast('Spotify 등록이 확인됐어요'); }
       const j = r.status === 200 ? await r.json().catch(() => null) : null;
       const it = j && j.currently_playing_type === 'track' ? j.item : null;
       if (!it) { sp.last = null; spPaint(); return; }
@@ -2597,6 +2687,8 @@ ${body}
     $('#sp-row').hidden = !sp.tok;
     b.classList.toggle('on', !!(sp.tok && sp.follow));
     b.classList.toggle('idle', !sp.last?.playing);
+    b.classList.toggle('warn', !!(sp.tok && sp.unreg));
+    if (sp.tok && sp.unreg) { $('#sp-t').textContent = 'Spotify 등록 필요'; b.title = '이 Spotify 계정은 아직 등록 전이에요 (눌러서 방법 보기)'; return; }
     const label = !sp.tok ? 'Spotify 연결' : !sp.follow ? 'Spotify 꺼짐' : sp.last ? 'Spotify 따라가는 중' : 'Spotify 켜짐';
     $('#sp-t').textContent = label;
     b.title = !sp.tok ? 'Spotify에서 듣는 곡을 자동으로 찾고 가사를 맞춰요'
@@ -2610,12 +2702,101 @@ ${body}
   }
   $('#sp-btn').addEventListener('click', () => {
     if (!sp.tok) { spConnect(); return; }
+    if (sp.unreg) { spGuide(); return; }
     sp.follow = !sp.follow; lsSet(SP_FOLLOW, sp.follow ? 'on' : 'off');
     if (!sp.follow) { sp.searchedId = null; if (sync.playing) playSync(false); }
     toast(sp.follow ? 'Spotify에서 듣는 곡을 따라가요' : 'Spotify 따라가기를 껐어요');
     spStart();
   });
   $('#sp-off').addEventListener('click', () => spDisconnect('Spotify 연결을 끊었어요'));
+  /* ---------- Spotify 미등록 계정: 알림 + 등록 방법 컷신 ----------
+     Spotify 개발 모드 앱은 대시보드에 등록한 계정(최대 5명)만 재생 정보를 받을 수 있어서, 등록 안 된 계정은 403이 옴 */
+  function spUnregistered() {
+    sp.last = null; sp.waitUntil = Date.now() + 20000;   // 20초마다 다시 확인 → 등록되면 저절로 풀림
+    if (!sp.unreg) { sp.unreg = true; $('#sp-notice').hidden = false; }
+    spPaint();
+  }
+  $('#sp-notice-go').addEventListener('click', () => { $('#sp-notice').hidden = true; spGuide(); });
+  $('#sp-notice-x').addEventListener('click', () => { $('#sp-notice').hidden = true; });
+
+  const SP_MSG = '가사 찾기 Spotify 연동 등록 부탁해요!\n이름: \nSpotify 이메일: ';
+  const SP_SCENES = [
+    { tone: 'warn', step: '들어가기', title: '이 Spotify 계정은<br>아직 등록 전이에요',
+      text: '가사 찾기의 Spotify 연동은 아직 <b>개발 모드</b>예요. Spotify 정책상 사이트 주인이 <b>미리 등록한 계정(최대 5명)</b>만 듣는 곡을 받아올 수 있어요.',
+      mock: `<div class="mock"><div class="bar"><i></i><i></i><i></i></div>
+        <div class="row"><span>사이트 주인</span><span>✓ 등록됨</span></div>
+        <div class="row"><span>친구 A</span><span>✓ 등록됨</span></div>
+        <div class="row hl warn"><span>나</span><span>등록 필요</span></div></div>` },
+    { step: 'STEP 1', title: '내 Spotify 이메일 확인하기',
+      text: 'Spotify에 로그인할 때 쓰는 이메일이 필요해요. 웹의 <b>계정 개요</b> 페이지나, 앱의 <b>프로필 → 설정 → 계정</b>에서 볼 수 있어요.',
+      mock: `<div class="mock"><div class="path"><span>프로필</span><em>›</em><span>설정</span><em>›</em><span>계정</span></div>
+        <div class="row hl" style="margin-top:12px"><span>이메일</span><span>me@example.com</span></div></div>`,
+      acts: `<a href="https://www.spotify.com/account/overview/" target="_blank" rel="noopener noreferrer">계정 페이지 열기 ↗</a>` },
+    { tone: 'accent', step: 'STEP 2', title: '사이트 주인에게 보내기',
+      text: '<b>이름</b>과 <b>Spotify 이메일</b>을 가사 찾기를 알려 준 사람(사이트 주인)에게 보내 주세요. 아래 버튼으로 부탁 문구를 복사할 수 있어요.',
+      mock: `<div class="mock"><div class="row"><span>가사 찾기 Spotify 연동 등록 부탁해요!</span></div>
+        <span class="in">이름: 홍길동</span><span class="in type">Spotify 이메일: me@example.com</span></div>`,
+      acts: `<button type="button" class="pri" data-cut="copy">부탁 문구 복사</button>` },
+    { step: 'STEP 3 · 사이트 주인이 할 일', title: '대시보드에서 사용자 추가',
+      text: 'Spotify 개발자 대시보드 → 가사 찾기 앱 → <b>Settings</b> → <b>User Management</b>에서 이름과 이메일을 넣고 <b>Add user</b>를 누르면 끝이에요.',
+      mock: `<div class="mock"><div class="tabs"><span>Basic Information</span><b>User Management</b></div>
+        <span class="in">Full name</span><span class="in type">Email</span><span class="cta">Add user</span></div>`,
+      acts: `<a href="https://developer.spotify.com/dashboard" target="_blank" rel="noopener noreferrer">대시보드 열기 ↗</a>`, tag: '사이트 주인만 할 수 있어요' },
+    { step: 'STEP 4', title: '등록되면 저절로 따라가요',
+      text: '등록 후 Spotify에서 노래를 틀면 버튼이 <b>Spotify 따라가는 중</b>으로 바뀌어요. 그래도 안 되면 한 번 <b>다시 연결</b>해 주세요.',
+      mock: `<div class="mock"><div class="row hl"><span>● Spotify 따라가는 중</span><span>♪</span></div></div>`,
+      acts: `<button type="button" class="pri" data-cut="check">지금 다시 확인</button><button type="button" data-cut="reconnect">다시 연결</button>` },
+  ];
+  let cutAt = 0;
+  function cutShow(i, instant) {
+    const el = $('#sp-guide'), box = $('#cut-scene'), sc = SP_SCENES[i];
+    cutAt = i; clearTimeout(cutShow.t);   // 빠르게 여러 번 넘겨도 순서대로
+    const paint = () => {
+      el.dataset.tone = sc.tone || '';
+      box.className = 'cut-scene';
+      box.innerHTML = `<div class="cut-step">${sc.step}</div><h2>${sc.title}</h2><p>${sc.text}</p>${sc.mock || ''}
+        ${sc.acts || sc.tag ? `<div>${sc.tag ? `<span class="cut-tag">${sc.tag}</span>` : ''}${sc.acts ? `<div class="cut-acts">${sc.acts}</div>` : ''}</div>` : ''}`;
+      $('#cut-dots').innerHTML = SP_SCENES.map((_, j) => `<i class="${j === i ? 'on' : ''}"></i>`).join('');
+      $('#cut-prev').disabled = i === 0;
+      $('#cut-next').textContent = i === SP_SCENES.length - 1 ? '✓' : '›';
+      $('#cut-next').setAttribute('aria-label', i === SP_SCENES.length - 1 ? '닫기' : '다음');
+    };
+    if (instant || !box.innerHTML) { paint(); return; }
+    box.classList.add('leave');
+    cutShow.t = setTimeout(paint, 260);
+  }
+  function spGuide() {
+    const el = $('#sp-guide');
+    el.classList.remove('out'); el.hidden = false; document.body.style.overflow = 'hidden';
+    $('#cut-scene').innerHTML = '';
+    cutShow(0, true);
+    $('#cut-next').focus();
+  }
+  function cutClose() {
+    const el = $('#sp-guide');
+    if (el.hidden) return;
+    el.classList.add('out');
+    setTimeout(() => { el.hidden = true; el.classList.remove('out'); document.body.style.overflow = ''; }, 330);
+  }
+  $('#cut-prev').addEventListener('click', () => cutAt > 0 && cutShow(cutAt - 1));
+  $('#cut-next').addEventListener('click', () => (cutAt < SP_SCENES.length - 1 ? cutShow(cutAt + 1) : cutClose()));
+  $('#cut-skip').addEventListener('click', cutClose);
+  $('#sp-guide').addEventListener('click', async (e) => {
+    const a = e.target.closest('[data-cut]')?.dataset.cut;
+    if (a === 'copy') { await copyText(SP_MSG); toast('부탁 문구를 복사했어요'); }
+    if (a === 'check') { cutClose(); sp.waitUntil = 0; await spPoll(); if (sp.unreg) toast('아직 등록 전이에요'); }
+    if (a === 'reconnect') { cutClose(); spDisconnect(); spConnect(); }
+  });
+  document.addEventListener('keydown', (e) => {
+    if ($('#sp-guide').hidden) return;
+    if (e.key === 'Escape') cutClose();
+    else if (e.key === 'ArrowRight') $('#cut-next').click();
+    else if (e.key === 'ArrowLeft') $('#cut-prev').click();
+    else return;
+    e.preventDefault(); e.stopPropagation();
+  }, true);
+  if (location.hash === '#sp-guide') { history.replaceState(null, '', location.pathname + location.search); spGuide(); }
+
   document.addEventListener('visibilitychange', () => { if (!document.hidden) spPoll(); });
   // 연결 페이지(spotify-callback.html)에서 돌아왔을 때 알림
   if (lsGet('lyrics-sp-just') === '1') { lsDel('lyrics-sp-just'); toast('Spotify에 연결했어요. 듣는 곡을 따라가요'); }
