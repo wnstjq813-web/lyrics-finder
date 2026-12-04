@@ -642,7 +642,7 @@
       <div class="album-nav" id="album-nav" hidden></div>
       <div class="subbar" id="copybar" hidden>
         <button type="button" class="chip" id="yomi-btn" aria-pressed="true" title="일본어 줄 아래에 한글 발음 보기">발음</button>
-        <span class="sub-tip" id="sy-hint"></span>
+        <span class="sub-tip" id="sy-hint"></span><span id="sy-alt-box"></span>
         <span class="copy-group">복사<button type="button" data-copy="orig">원문</button><button type="button" data-copy="mine">내 번역</button><button type="button" data-copy="both">둘 다</button></span>
       </div>
       <div id="mood" class="mood" hidden></div>
@@ -964,7 +964,7 @@
       song: { title: best.rep.title, artist: best.rep.artist, album: best.rep.album, albumId: best.rep.albumId, art: best.art },
       lyrics: rec ? rec.plainLyrics : '',
       synced: rec ? rec.syncedLyrics || '' : '',
-      altSynced: rec ? rec.altSynced || '' : '',
+      syncAlts: rec ? rec.syncAlts || [] : [],
       lrcAlbum: rec ? rec.albumName : '',
       candidates: cands.slice(1),
     };
@@ -991,19 +991,22 @@
       return near(x) - near(y);
     });
     let rec = recs[0];
-    // 고른 버전에 줄별 시간이 없으면, 길이가 거의 같은(같은 녹음일) 다른 버전에서 빌려 옴
-    if (!rec.syncedLyrics) {
-      const twin = recs.filter((r) => r.syncedLyrics && !live(r) && Math.abs(r.duration - rec.duration) <= 2)
-        .sort((x, y) => Math.abs(x.duration - rec.duration) - Math.abs(y.duration - rec.duration))[0];
-      if (twin) rec = { ...rec, syncedLyrics: twin.syncedLyrics };
+    const dur = rec.duration;
+    // 길이가 거의 같은 싱크가 여러 개면 가장 먼저 올라온 것(id가 가장 작은 것)을 씀.
+    // 나중에 올라온 「고음질판」 등은 다른 녹음(어쿠스틱판) 시간을 그대로 복사한 경우가 있었음 (예: ロマンス宣言 13초 차이)
+    const same = recs.filter((r) => r.syncedLyrics && !live(r) && Math.abs(r.duration - dur) <= 2).sort((x, y) => x.id - y.id);
+    if (same.length) rec = { ...rec, syncedLyrics: same[0].syncedLyrics, syncId: same[0].id, syncAlbum: same[0].albumName, syncDur: same[0].duration };
+    // 시간이 서로 다른 싱크 묶음들 → 「다른 싱크로 바꾸기」 후보 (지금 것 → 같은 길이 → 길이가 가까운 순)
+    const fam = [];
+    const firstT = (l) => parseLRC(l).find((e) => e.text)?.t;
+    const ordered = [...(rec.syncedLyrics ? [{ ...rec, id: rec.syncId ?? rec.id, albumName: rec.syncAlbum ?? rec.albumName, duration: rec.syncDur ?? rec.duration }] : []),
+      ...recs.filter((r) => r.syncedLyrics).sort((x, y) => (live(x) - live(y)) || Math.abs(x.duration - dur) - Math.abs(y.duration - dur) || x.id - y.id)];
+    for (const r of ordered) {
+      const f = firstT(r.syncedLyrics);
+      if (f == null || fam.some((x) => Math.abs(x.first - f) < 0.6)) continue;
+      fam.push({ first: f, synced: r.syncedLyrics, label: `${r.albumName || '다른 버전'} · ${fmtTime(r.duration)}`, live: live(r) });
     }
-    // 그래도 없으면, 다른 녹음(라이브 등)의 싱크를 「써 보기」용으로 같이 넘김
-    if (!rec.syncedLyrics) {
-      const alt = recs.filter((r) => r.syncedLyrics)
-        .sort((x, y) => Math.abs(x.duration - rec.duration) - Math.abs(y.duration - rec.duration))[0];
-      if (alt) rec = { ...rec, altSynced: alt.syncedLyrics };
-    }
-    return rec;
+    return { ...rec, syncAlts: fam.slice(0, 5) };
   }
 
   /* ---------- 앨범: iTunes 앨범 검색 + 수록곡 목록 ---------- */
@@ -1973,14 +1976,21 @@ ${body}
     if (!s || !ts.length) return '';
     return CAL_PRE + noteKeyOf(s.title, s.artist) + '|' + ts[0].t.toFixed(2) + '|' + ts[ts.length - 1].t.toFixed(2);   // 싱크 버전이 바뀌면 다른 키
   }
+  // 가사가 나오는 구간 길이 (첫 줄 ~ 마지막 줄)
+  const lyricSpan = () => { const ts = sync.lines.filter((l) => l.row >= 0).map((l) => l.t0); return ts.length ? Math.max(...ts) - Math.min(...ts) : 0; };
+  // 기준점들로 「빠르기 × 가사 시간 + 시작 차이」 구하기.
+  // 손으로 누르는 순간은 0.3~0.5초씩 틀려서, 기준점들이 가사 구간의 절반 넘게 퍼져 있어야 빠르기를 계산함 (점이 많으면 최소제곱으로 평균)
   function fitCal(anchors) {
     if (!anchors.length) return { s: 1, d: 0 };
     const a = anchors[anchors.length - 1];
-    let b = null, far = 0;
-    for (const x of anchors) { const g = Math.abs(x.t - a.t); if (g > far) { far = g; b = x; } }
-    let sc = 1;
-    if (b && far >= 30) { sc = (a.p - b.p) / (a.t - b.t); if (!(sc >= 0.85 && sc <= 1.15)) sc = 1; }   // 30초 넘게 떨어진 두 점이 있어야 빠르기를 믿음
-    return { s: sc, d: a.p - a.t * sc };
+    const ts = anchors.map((x) => x.t), spread = Math.max(...ts) - Math.min(...ts);
+    if (anchors.length >= 2 && spread >= Math.max(40, lyricSpan() * 0.5)) {
+      const n = anchors.length, mt = ts.reduce((u, v) => u + v, 0) / n, mp = anchors.reduce((u, x) => u + x.p, 0) / n;
+      const num = anchors.reduce((u, x) => u + (x.t - mt) * (x.p - mp), 0), den = anchors.reduce((u, x) => u + (x.t - mt) ** 2, 0);
+      const sc = den ? num / den : 1;
+      if (sc >= 0.9 && sc <= 1.1) return { s: sc, d: mp - sc * mt, scaled: true };   // 빠르기를 알면 시작 차이도 모든 점의 평균으로 (손 오차가 줄어듦)
+    }
+    return { s: 1, d: a.p - a.t, scaled: false };   // 빠르기를 모르면 가장 최근에 누른 줄 기준
   }
   function applyCal() {
     const { s: sc, d } = sync.cal;
@@ -1989,38 +1999,69 @@ ${body}
   }
   function addAnchor(t, p) {
     const prevScale = sync.cal.s;
-    sync.anchors = sync.anchors.filter((x) => Math.abs(x.t - t) >= 10).concat({ t, p }).slice(-6);
+    // 빠르기까지 맞춘 상태인데 예상한 시간과 1.5초 넘게 다르면, 이전 기준점들이 틀린 것 → 새로 시작
+    const predicted = t * sync.cal.s + sync.cal.d;
+    const fresh = !!sync.cal.scaled && Math.abs(predicted - p) > 1.5;
+    sync.anchors = (fresh ? [] : sync.anchors.filter((x) => Math.abs(x.t - t) >= 10)).concat({ t, p }).slice(-6);
     sync.cal = fitCal(sync.anchors);
     applyCal();
-    // Spotify 위치는 곡마다 정확해서 저장해 둠. 직접 ▶를 누르는 방식은 누르는 순간이 매번 달라 이번에만 씀
+    // 저장은 빠르기가 확인됐을 때만: 기준점 3개 이상이 모두 0.7초 안에서 맞을 때 (Spotify를 따라갈 때만 — 직접 ▶는 누르는 순간이 매번 달라서)
     let drive = false; try { drive = spDriving(); } catch { /* 준비 전 */ }
-    const k = calKey(); if (k && drive) lsSet(k, JSON.stringify({ anchors: sync.anchors }));
+    const ok = sync.anchors.length >= 3 && sync.anchors.every((x) => Math.abs(x.t * sync.cal.s + sync.cal.d - x.p) <= 0.7);
+    const k = calKey();
+    if (k && drive && ok) lsSet(k, JSON.stringify({ ok: true, anchors: sync.anchors }));
     const pct = Math.round(Math.abs(1 - sync.cal.s) * 1000) / 10;
-    if (sync.cal.s !== 1 && Math.abs(sync.cal.s - prevScale) > 0.001) toast(`빠르기까지 맞췄어요 (가사 ${pct}% ${sync.cal.s < 1 ? '빠르게' : '느리게'})${drive ? ' · 다음에도 이대로 나와요' : ''}`);
-    else if (sync.anchors.length === 1) toast('이 줄에 맞췄어요 · 뒷부분에서 한 줄 더 누르면 빠르기도 맞춰요');
+    if (drive && ok) toast(`이 곡 싱크를 저장했어요${sync.cal.s !== 1 ? ` (가사 ${pct}% ${sync.cal.s < 1 ? '빠르게' : '느리게'})` : ''}`);
+    else if (sync.cal.s !== 1 && Math.abs(sync.cal.s - prevScale) > 0.001) toast(`빠르기까지 맞췄어요 (가사 ${pct}% ${sync.cal.s < 1 ? '빠르게' : '느리게'})`);
+    else if (sync.anchors.length === 1) toast(fresh ? '이 줄에 다시 맞췄어요' : '이 줄에 맞췄어요 · 노래 후반에서 한 줄 더 누르면 빠르기도 맞춰요');
     else toast('이 줄에 맞췄어요');
   }
   function clearCal() {
     const k = calKey(); if (k) lsDel(k);
     sync.anchors = []; sync.cal = { s: 1, d: 0 }; applyCal();
   }
+  // 「다른 싱크로 바꾸기」: LRCLIB에 시간이 서로 다른 싱크가 여러 벌 있을 때 돌아가며 써 봄. 고른 것은 곡마다 기억
+  const PICK_PRE = 'lyrics-sync-pick:';
+  const pickKey = () => (result?.song ? PICK_PRE + noteKeyOf(result.song.title, result.song.artist) : '');
+  const curFirst = () => parseLRC(result?.synced).find((e) => e.text)?.t;
+  function drawSyncAlts() {
+    const box = $('#sy-alt-box'), alts = result?.syncAlts || [];
+    if (!box) return;
+    const cur = curFirst(), i = alts.findIndex((a) => cur != null && Math.abs(a.first - cur) < 0.6);
+    const others = alts.length - (i >= 0 ? 1 : 0);
+    if (!others) { box.innerHTML = ''; return; }
+    const label = i < 0 ? '다른 버전 싱크 써 보기' : `다른 싱크로 바꾸기 (${i + 1}/${alts.length})`;
+    box.innerHTML = `<button type="button" class="linkish" id="sy-alt" title="${i < 0 ? '라이브 등 다른 녹음의 싱크라 시간이 다를 수 있어요' : '지금: ' + esc(alts[i].label)}">${label}</button>`;
+    $('#sy-alt').addEventListener('click', () => {
+      const next = alts[(i + 1) % alts.length];
+      result.synced = next.synced;
+      const k = pickKey(); if (k) lsSet(k, String(next.first));
+      setupSync(); renderPlayer();
+      toast(`싱크: ${next.label}${next.live ? ' (라이브라 시간이 다를 수 있어요)' : ''}`);
+    });
+  }
   function setupSync() {
     stopSync();
+    // 전에 이 곡에서 다른 싱크를 골라 뒀으면 그걸 씀
+    const want = Number(lsGet(pickKey()));
+    if (result?.syncAlts?.length && Number.isFinite(want) && lsGet(pickKey()) !== null) {
+      const a = result.syncAlts.find((x) => Math.abs(x.first - want) < 0.6);
+      if (a && a.synced !== result.synced) result.synced = a.synced;
+    }
     sync.lines = result?.synced ? mapSync(parseLRC(result.synced), lyricLines()) : [];
     let saved = null; try { saved = JSON.parse(lsGet(calKey()) || 'null'); } catch { /* 없음 */ }
+    if (saved && !saved.ok) { lsDel(calKey()); saved = null; }   // 예전 방식(확인 없이 저장)의 값은 버림
     sync.anchors = Array.isArray(saved?.anchors) ? saved.anchors : [];
     sync.cal = fitCal(sync.anchors);
     if (sync.anchors.length) sync.lines.forEach((l) => { l.t = l.t0 * sync.cal.s + sync.cal.d; });
     const has = sync.lines.length > 0;
     $('#p-sync').hidden = !has;
     $('#p-go').hidden = has;
+    drawSyncAlts();
     $('#sy-hint').textContent = has
       ? '▶를 노래 시작에 맞춰 누르세요. 어긋나면 부르는 줄을 누르고, 뒷부분에서 한 번 더 누르면 빠르기까지 맞춰요.'
       : '이 곡은 싱크 정보가 없어요.';
-    if (!has && result?.altSynced) {
-      $('#sy-hint').innerHTML = '이 녹음의 싱크는 없어요. <button type="button" class="linkish" id="sy-alt" title="라이브 등 다른 녹음의 싱크라 시간이 조금 다를 수 있어요. 어긋나면 부르는 줄을 눌러 맞추세요">다른 버전 싱크 써 보기</button>';
-      $('#sy-alt').addEventListener('click', () => { result.synced = result.altSynced; result.altSynced = ''; setupSync(); renderPlayer(); toast('다른 버전 싱크예요. 어긋나면 부르는 줄을 누르세요'); });
-    }
+    if (!has && result?.syncAlts?.length) $('#sy-hint').textContent = '이 녹음의 싱크는 없어요.';
     $('#sy-time').textContent = '0:00';
     syncLabel();
     spAfterSetup();
@@ -2066,8 +2107,18 @@ ${body}
     const o = e.target.closest('.orig');
     if (!o || !sync.lines.length || !(sync.playing || sync.pos > 0) || String(getSelection())) return;
     const i = Number(o.closest('.row').id.slice(4));
-    const hit = sync.lines.find((l) => l.row === i);
-    if (hit) addAnchor(hit.t0, syncPos() + SYNC_LEAD);
+    const now = syncPos() + SYNC_LEAD;
+    // 같은 줄이 여러 번 나오면 지금 시간에 가장 가까운 것
+    const hit = sync.lines.filter((l) => l.row === i).sort((x, y) => Math.abs(x.t - now) - Math.abs(y.t - now))[0];
+    if (!hit) return;
+    // 8초 넘게 떨어진 줄은 보려고 누른 것일 수 있어서, 3초 안에 같은 줄을 한 번 더 눌러야 맞춤
+    if (Math.abs(hit.t - now) > 8 && !(sync.jump?.row === i && performance.now() - sync.jump.at < 3000)) {
+      sync.jump = { row: i, at: performance.now() };
+      toast('지금 부르는 줄이면 한 번 더 누르세요');
+      return;
+    }
+    sync.jump = null;
+    addAnchor(hit.t0, now);
   });
   document.addEventListener('keydown', (e) => {
     if (e.key !== ' ' || !sync.lines.length ||e.target.closest('input, textarea, button, [contenteditable]')) return;
