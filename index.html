@@ -1195,17 +1195,24 @@
       window.scrollTo({ top: 0, behavior: 'smooth' });
     }));
     checkAlbumLyrics(result);
+    rememberAlbum(a, tracks);
     const r = result;
     drawAlbumProgress(r);
     pullAlbumNotes(r).then(() => drawAlbumProgress(r)).catch(() => {});
   }
   /* ---------- 앨범에서 연 곡: 이전/다음 곡, 수록곡 목록 ---------- */
-  function goTrack(nav, i) {
+  // 열어 본 앨범의 수록곡을 기억해 둠 → Spotify가 그 앨범 곡을 틀면 이전/다음·목록을 계속 쓸 수 있게
+  const albumCtxs = new Map();
+  const spOn = () => { try { return !!(sp.tok && sp.follow); } catch { return false; } };   // Spotify 부분이 아직 준비 전이면 false
+  const rememberAlbum = (album, tracks) => { albumCtxs.delete(album.id); albumCtxs.set(album.id, { album, tracks }); };
+  function goTrack(nav, i, fromSpotify) {
     const t = nav.tracks[i];
     if (!t) return;
+    rememberAlbum(nav.album, nav.tracks);
     q.value = [t.title, t.artist].filter(Boolean).join('\n');
     state = { ...song(t.title, t.artist, ''), albumId: nav.album.id, nav: { album: nav.album, tracks: nav.tracks, i } };
     renderNow(); search(false);
+    if (!fromSpotify && spOn()) spPlayTrack(nav, i);   // Spotify를 따라가는 중이면 Spotify에서도 그 곡을 틀어 줌
   }
   const navStep = (d) => { const n = state?.nav; if (n) goTrack(n, n.i + d); };
   function drawAlbumNav() {
@@ -1412,10 +1419,14 @@ ${body}
     const favLabel = isFav(f) ? (isAlbum ? '★ 저장됨' : '★') : (isAlbum ? '☆ 앨범 저장' : '☆');
     const favTitle = isAlbum ? '저장한 앨범에 넣기/빼기' : '즐겨찾기에 넣기/빼기';
     slot.innerHTML = `${f ? `<button class="btn fav${isFav(f) ? ' on' : ''}" type="button" id="fav-btn" title="${favTitle}">${favLabel}</button>` : ''}
+      ${isAlbum && spOn() ? `<button class="btn" type="button" id="sp-album-play" title="Spotify에서 이 앨범을 1번 곡부터 틀어요">▶ Spotify</button>` : ''}
       ${isAlbum ? `<button class="btn" type="button" id="album-export" title="수록곡 전체의 원문과 내 번역을 HTML 파일 하나로 내려받아요 (인쇄하면 PDF로도 저장)">📥 번역본</button>` : ''}
       ${albumId && !state?.nav ? `<button class="btn" type="button" id="open-album" title="이 곡이 실린 앨범">💿 수록곡</button>` : ''}`;
     $('#fav-btn')?.addEventListener('click', () => { toggleFav(currentFav()); renderActions(); });
     $('#album-export')?.addEventListener('click', exportAlbum);
+    $('#sp-album-play')?.addEventListener('click', () => {
+      goTrack({ album: result.album, tracks: result.tracks }, 0);
+    });
     $('#open-album')?.addEventListener('click', () => {
       state = { kind: 'album', title: result.song.album ? albumName(result.song.album) : '', artist: result.song.artist, albumId, reason: '' };
       renderNow(); search(false);
@@ -1912,7 +1923,8 @@ ${body}
     syncLabel();
     spAfterSetup();
   }
-  $('#sy-play').addEventListener('click', () => (spDriving() ? spTogglePlay() : playSync(!sync.playing)));
+  const spCanPlayHere = () => !!(sp.tok && sp.follow && state?.nav && !spDriving() && !sync.playing);
+  $('#sy-play').addEventListener('click', () => (spDriving() ? spTogglePlay() : spCanPlayHere() ? spPlayTrack(state.nav, state.nav.i) : playSync(!sync.playing)));
   $('#sy-reset').addEventListener('click', () => { if (spDriving()) { spNudge(-sp.offset); return; } playSync(false); setPos(0); });
   document.querySelectorAll('.p-sync [data-adj]').forEach((b) => b.addEventListener('click', () => {
     if (spDriving()) spNudge(Number(b.dataset.adj)); else setPos(syncPos() + Number(b.dataset.adj));
@@ -1928,7 +1940,7 @@ ${body}
   });
   document.addEventListener('keydown', (e) => {
     if (e.key !== ' ' || !sync.lines.length ||e.target.closest('input, textarea, button, [contenteditable]')) return;
-    e.preventDefault(); if (spDriving()) spTogglePlay(); else playSync(!sync.playing);
+    e.preventDefault(); if (spDriving()) spTogglePlay(); else if (spCanPlayHere()) spPlayTrack(state.nav, state.nav.i); else playSync(!sync.playing);
   });
 
   /* ---------- 발음: 일본어 가사 줄 아래에 한글 발음 (kuromoji로 읽기를 구해 한글로) ---------- */
@@ -2631,6 +2643,7 @@ ${body}
       if (!it) { sp.last = null; spPaint(); return; }
       sp.last = {
         id: it.id || it.uri, title: it.name, artist: (it.artists || [])[0]?.name || '',
+        album: it.album?.name || '', albumId: it.album?.id || '', no: it.track_number || 0, disc: it.disc_number || 1,
         progress: (j.progress_ms || 0) / 1000, at: (t0 + t1) / 2, playing: !!j.is_playing,
       };
       if (sp.last.id !== sp.searchedId) spSearch(); else spApply();
@@ -2642,12 +2655,108 @@ ${body}
   function spSearch() {
     const s = sp.last;
     sp.searchedId = s.id; sp.offset = 0;
+    // 사이트에서 고른 곡(앨범 이전/다음 등)을 Spotify가 틀기 시작한 것 → 다시 찾지 않고 그대로 맞춤
+    if (state?.kind === 'song' && sim(state.title, s.title) >= 0.9 && artistSim(state.artist, s.artist) >= 0.8) {
+      state.spId = s.id;
+      if (!state.nav) {
+        const m = spFindInAlbums(s);
+        if (m) { Object.assign(state, { albumId: m.album.id, nav: { album: m.album, tracks: m.tracks, i: m.i } }); drawAlbumNav(); renderActions(); }
+        else spAttachSavedAlbum(s);
+      }
+      spApply(); renderPlayer(); return;
+    }
+    const m = spFindInAlbums(s);
     clearTimeout(timer);
     q.value = s.artist ? `${s.title}\n${s.artist}` : s.title;
-    state = { ...song(s.title, s.artist, 'Spotify에서 지금 듣는 곡이에요.'), spId: s.id };
+    state = { ...song(s.title, s.artist, ''), spId: s.id };
+    if (m) Object.assign(state, { albumId: m.album.id, nav: { album: m.album, tracks: m.tracks, i: m.i } });
     autosize(); $('#clear').hidden = false;
     renderNow();
     search(true);
+    if (!m) spAttachSavedAlbum(s);
+  }
+  // 열어 본 앨범들 가운데 지금 Spotify 곡이 들어 있는 앨범 찾기
+  function spTrackIndex(ctx, s) {
+    const sameAlbum = s.album && sim(ctx.album.name, s.album) >= 0.8;
+    if (!sameAlbum && artistSim(ctx.album.artist, s.artist) < 0.8) return -1;
+    let best = -1, bs = 0;
+    ctx.tracks.forEach((t, i) => {
+      let sc = sim(t.title, s.title);
+      if (sameAlbum && t.no === s.no && (t.disc || 1) === s.disc) sc += 0.15;
+      if (sc > bs) { bs = sc; best = i; }
+    });
+    return bs >= (sameAlbum ? 0.75 : 0.9) ? best : -1;
+  }
+  function spFindInAlbums(s) {
+    const list = [...(state?.nav ? [state.nav] : []), ...[...albumCtxs.values()].reverse()];
+    for (const ctx of list) { const i = spTrackIndex(ctx, s); if (i >= 0) return { album: ctx.album, tracks: ctx.tracks, i }; }
+    return null;
+  }
+  // 저장한 앨범의 곡이면 그 앨범 수록곡을 받아 와서 이전/다음·목록을 붙여 줌
+  async function spAttachSavedAlbum(s) {
+    if (!s.album) return;
+    const f = loadFavs().find((x) => x.type === 'album' && sim(x.title, s.album) >= 0.8 && artistSim(x.artist, s.artist) >= 0.8);
+    if (!f) return;
+    try {
+      const r = await resolveAlbum(f.title, f.artist, f.albumId);
+      if (r.status !== 'album') return;
+      rememberAlbum(r.album, r.tracks);
+      const i = spTrackIndex({ album: r.album, tracks: r.tracks }, s);
+      if (i < 0 || state?.spId !== s.id || state.nav) return;
+      Object.assign(state, { albumId: r.album.id, nav: { album: r.album, tracks: r.tracks, i } });
+      drawAlbumNav(); renderPlayer(); renderActions();
+    } catch { /* 못 붙이면 그냥 곡만 */ }
+  }
+
+  // 사이트에서 앨범 곡을 고르면 Spotify에서도 그 곡을 앨범 순서로 틀기 (다음 곡도 앨범대로 이어짐)
+  const spAlbums = new Map();   // iTunes 앨범 id → { uri, tracks }
+  async function spFindAlbum(album, h) {
+    if (spAlbums.has(album.id)) return spAlbums.get(album.id);
+    let id = sp.last?.albumId && sim(sp.last.album, album.name) >= 0.8 ? sp.last.albumId : '';
+    if (!id) {
+      const r = await fetch('https://api.spotify.com/v1/search?' + new URLSearchParams({ q: `${album.name} ${album.artist}`, type: 'album', limit: '10' }), { headers: h });
+      if (!r.ok) throw r;
+      const items = (await r.json()).albums?.items || [];
+      const best = items.map((x) => ({ x, sc: sim(x.name, album.name) + artistSim(album.artist, x.artists?.[0]?.name || '') }))
+        .sort((a, b) => b.sc - a.sc)[0];
+      if (!best || best.sc < 1.5) return null;
+      id = best.x.id;
+    }
+    const r = await fetch(`https://api.spotify.com/v1/albums/${id}/tracks?limit=50`, { headers: h });
+    if (!r.ok) throw r;
+    const sa = { uri: 'spotify:album:' + id, tracks: (await r.json()).items || [] };
+    spAlbums.set(album.id, sa);
+    return sa;
+  }
+  let spScopeAsked = false;
+  async function spPlayTrack(nav, i) {
+    if (!(sp.tok.scope || '').includes('user-modify-playback-state')) {
+      if (!spScopeAsked && (spScopeAsked = true) && confirm('여기서 고른 곡을 Spotify에서 틀려면 Spotify를 한 번 다시 연결해야 해요. 지금 연결할까요?')) spConnect();
+      return;
+    }
+    const t = nav.tracks[i];
+    try {
+      const token = await spAccess();
+      if (!token) return;
+      const h = { Authorization: 'Bearer ' + token };
+      const sa = await spFindAlbum(nav.album, h);
+      if (!sa) { toast('Spotify에서 이 앨범을 찾지 못했어요'); return; }
+      let hit = null, hs = 0;
+      for (const x of sa.tracks) {
+        const sc = sim(x.name, t.title) + (x.track_number === t.no && x.disc_number === (t.disc || 1) ? 0.15 : 0);
+        if (sc > hs) { hs = sc; hit = x; }
+      }
+      if (!hit || hs < 0.75) { toast('Spotify 앨범에서 이 곡을 찾지 못했어요'); return; }
+      sp.cmdAt = performance.now();
+      const r = await fetch('https://api.spotify.com/v1/me/player/play', {
+        method: 'PUT', headers: { ...h, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ context_uri: sa.uri, offset: { uri: hit.uri } }),
+      });
+      if (r.ok) { setTimeout(() => { sp.waitUntil = 0; spPoll(); }, 700); return; }
+      toast(r.status === 404 ? 'Spotify 앱을 열고 아무 곡이나 잠깐 틀었다가 다시 눌러 주세요'
+        : r.status === 403 ? 'Spotify가 이 명령을 막았어요 (Premium 계정만 돼요)'
+        : r.status === 401 ? 'Spotify 연결을 다시 해 주세요' : 'Spotify에서 틀지 못했어요');
+    } catch { toast('Spotify에서 틀지 못했어요'); }
   }
   const spNow = () => { const s = sp.last; return s.progress + (s.playing ? (performance.now() - s.at) / 1000 : 0); };
   const spDriving = () => !!(sp.tok && sp.follow && sp.last && state?.spId === sp.last.id && sync.lines.length);
