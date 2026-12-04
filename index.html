@@ -80,9 +80,7 @@
   .an-list button.cur { color: var(--accent); font-weight: 700; }
   .an-list .n { color: var(--muted); min-width: 1.6em; text-align: right; }
   .an-list .all { color: var(--muted); border-top: 1px solid var(--line); border-radius: 0 0 8px 8px; margin-top: 4px; }
-  .player .p-trk { display: flex; gap: 0; flex: none; }
-  .player .p-trk .p-ic { display: grid; place-items: center; }
-  .player .p-trk .p-ic:disabled { opacity: .3; cursor: default; }
+
 
   /* ---------- 메인 ---------- */
   main { min-width: 0; padding: 0 0 140px; }
@@ -351,11 +349,28 @@
   .player .meta span { font-size: .78rem; color: var(--muted); }
   .player button { border: 0; cursor: pointer; border-radius: 99px; padding: 8px 14px; font-weight: 700; font-size: .8rem; background: var(--accent); color: #fff; flex: none; }
   .player .p-info { display: flex; align-items: center; gap: 12px; flex: 1; min-width: 0; background: none; color: inherit; padding: 0; border-radius: 8px; text-align: left; font: inherit; }
-  .player .p-sync { display: flex; align-items: center; gap: 2px; flex: none; }
-  .player .p-ic { background: transparent; color: var(--text); padding: 7px 8px; font-size: .74rem; font-variant-numeric: tabular-nums; }
+  .player { overflow: hidden; }
+  .player .p-ctl { display: flex; align-items: center; gap: 4px; flex: none; }
+  .player .p-ic { width: 36px; height: 36px; padding: 0; display: grid; place-items: center; background: transparent; color: var(--text); border-radius: 50%; transition: background .15s, transform .1s, opacity .15s; }
   .player .p-ic:hover { background: rgba(0,0,0,.06); }
-  .player .p-play { width: 40px; height: 40px; padding: 0; border-radius: 50%; font-size: .9rem; display: grid; place-items: center; margin: 0 2px; }
-  .player .sy-time { min-width: 38px; text-align: right; font-size: .76rem; color: var(--muted); font-variant-numeric: tabular-nums; }
+  .player .p-ic:active, .player .p-play:active { transform: scale(.92); }
+  .player .p-ic:disabled { opacity: .28; cursor: default; background: transparent; transform: none; }
+  .player .p-play { width: 42px; height: 42px; padding: 0; border-radius: 50%; display: grid; place-items: center; background: var(--text); color: #fff; box-shadow: 0 4px 12px rgba(0,0,0,.18); transition: transform .1s, background .15s; }
+  .player .p-play:hover { transform: scale(1.05); }
+  .player .p-play .i-pause, .player .p-play.on .i-play { display: none; }
+  .player .p-play.on .i-pause { display: block; }
+  .player .p-play.sp { background: #1DB954; }
+  .player .p-sync { display: flex; align-items: center; gap: 8px; flex: none; }
+  .player .p-off { display: flex; align-items: center; height: 30px; border: 1px solid var(--line); border-radius: 99px; background: rgba(255,255,255,.6); }
+  .player .p-off button { height: 28px; padding: 0 8px; background: none; color: var(--text); border-radius: 99px; display: grid; place-items: center; }
+  .player .p-off button:hover { background: rgba(0,0,0,.06); }
+  .player .p-off .v { min-width: 44px; padding: 0 2px; font-size: .72rem; font-weight: 700; color: var(--muted); font-variant-numeric: tabular-nums; }
+  .player .p-off .v.set { color: var(--accent); }
+  .player .sy-time { min-width: 72px; text-align: right; font-size: .74rem; color: var(--muted); font-variant-numeric: tabular-nums; }
+  .player .p-bar { position: absolute; left: 0; right: 0; bottom: 0; height: 3px; background: rgba(0,0,0,.06); cursor: pointer; }
+  .player .p-bar::before { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 12px; }
+  .player .p-bar i { display: block; height: 100%; width: 0; background: var(--accent); border-radius: 0 2px 2px 0; transition: width .2s linear; }
+  .player .p-bar:hover { height: 5px; }
 
   .drop { position: fixed; inset: 0; z-index: 50; display: grid; place-items: center; background: rgba(255,255,255,.75); backdrop-filter: blur(6px); color: var(--accent); font-size: 1.3rem; font-weight: 800; }
   .drop div { border: 2px dashed var(--accent); border-radius: 18px; padding: 40px 56px; background: #fff; }
@@ -474,7 +489,10 @@
     .study-head { display: none; }
     .study .row { grid-template-columns: 1fr; gap: 0; padding: 4px 6px; }
     .player { left: 50%; width: calc(100% - 24px); bottom: 12px; }
-    .player .sy-time, .player #sy-reset { display: none; }
+    .player .sy-time { display: none; }
+    .player .p-ic { width: 32px; height: 32px; }
+    .player .p-off button { padding: 0 6px; }
+    .player .p-off .v { min-width: 34px; }
     .copy-group { margin-left: 0; }
   }
 
@@ -670,17 +688,20 @@
     <div class="mini" id="p-art"></div>
     <div class="meta"><b class="jp" id="p-title"></b><span class="jp" id="p-sub"></span></div>
   </button>
-  <div class="p-trk" id="p-trk" hidden>
-    <button type="button" class="p-ic" id="p-prev" title="이전 곡"><svg viewBox="0 0 24 24" width="15" height="15" fill="currentColor"><path d="M7 5h2v14H7zM20 5v14L10 12z"/></svg></button>
-    <button type="button" class="p-ic" id="p-next" title="다음 곡"><svg viewBox="0 0 24 24" width="15" height="15" fill="currentColor"><path d="M15 5h2v14h-2zM4 5v14l10-7z"/></svg></button>
+  <div class="p-ctl" id="p-ctl" hidden>
+    <button type="button" class="p-ic" id="p-prev" title="처음부터 · 두 번 누르면 이전 곡" aria-label="이전"><svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor"><rect x="5" y="5" width="2.4" height="14" rx="1.2"/><path d="M19 6.2v11.6a1 1 0 0 1-1.55.83L9.7 13.66a2 2 0 0 1 0-3.32l7.75-4.97A1 1 0 0 1 19 6.2z"/></svg></button>
+    <button type="button" class="p-play" id="sy-play" title="재생/멈춤 (스페이스)" aria-label="재생"><svg class="i-play" viewBox="0 0 24 24" width="20" height="20" fill="currentColor"><path d="M8 6.3v11.4a1.2 1.2 0 0 0 1.84 1.02l9.06-5.7a1.2 1.2 0 0 0 0-2.04l-9.06-5.7A1.2 1.2 0 0 0 8 6.3z"/></svg><svg class="i-pause" viewBox="0 0 24 24" width="20" height="20" fill="currentColor"><rect x="6.5" y="5" width="3.8" height="14" rx="1.3"/><rect x="13.7" y="5" width="3.8" height="14" rx="1.3"/></svg></button>
+    <button type="button" class="p-ic" id="p-next" title="다음 곡" aria-label="다음 곡"><svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor"><rect x="16.6" y="5" width="2.4" height="14" rx="1.2"/><path d="M5 6.2v11.6a1 1 0 0 0 1.55.83l7.75-4.97a2 2 0 0 0 0-3.32L6.55 5.37A1 1 0 0 0 5 6.2z"/></svg></button>
   </div>
   <div class="p-sync" id="p-sync" hidden>
-    <button type="button" class="p-ic" id="sy-reset" title="처음으로">↺</button>
-    <button type="button" class="p-ic" data-adj="-0.5" title="가사를 0.5초 늦게">-0.5</button>
-    <button type="button" class="p-play" id="sy-play" title="싱크 재생/멈춤 (스페이스)">▶</button>
-    <button type="button" class="p-ic" data-adj="0.5" title="가사를 0.5초 빠르게">+0.5</button>
+    <div class="p-off" role="group" aria-label="가사 싱크 맞추기">
+      <button type="button" data-adj="-0.5" title="가사가 너무 빨리 나오면 (0.5초 늦추기)" aria-label="가사 0.5초 늦추기"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 12h12"/></svg></button>
+      <button type="button" class="v" id="sy-off" title="가사 싱크 차이 · 누르면 0으로">싱크</button>
+      <button type="button" data-adj="0.5" title="가사가 늦게 나오면 (0.5초 당기기)" aria-label="가사 0.5초 당기기"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 12h12M12 6v12"/></svg></button>
+    </div>
     <span class="sy-time" id="sy-time">0:00</span>
   </div>
+  <div class="p-bar" id="p-bar" hidden title="누르면 그 위치로"><i id="p-fill"></i></div>
   <button type="button" id="p-go">가사 보기</button>
 </div>
 
@@ -729,7 +750,7 @@
 <div class="drop" id="drop" hidden><div>여기에 스크린샷을 놓으세요</div></div>
 <div class="toast" id="toast" hidden></div>
 <div class="sp-notice" id="sp-notice" hidden role="alert">
-  <button type="button" class="go" id="sp-notice-go"><i></i><span>이 Spotify 계정은 아직 등록 전이에요</span><u>해결 방법 ›</u></button>
+  <button type="button" class="go" id="sp-notice-go"><i></i><span id="sp-notice-t"></span><u id="sp-notice-u"></u></button>
   <button type="button" class="x" id="sp-notice-x" title="닫기" aria-label="닫기">✕</button>
 </div>
 <div class="cut" id="sp-guide" hidden role="dialog" aria-modal="true" aria-label="Spotify 등록 방법">
@@ -1265,7 +1286,6 @@
     const l = $('#an-list');
     if (l && !l.hidden && !e.target.closest('#album-nav')) { l.hidden = true; $('#an-open')?.setAttribute('aria-expanded', 'false'); }
   });
-  $('#p-prev').addEventListener('click', () => navStep(-1));
   $('#p-next').addEventListener('click', () => navStep(1));
 
   // 수록곡마다 가사가 있는지 미리 확인 (한 번에 3곡씩)
@@ -1466,11 +1486,16 @@ ${body}
     paintArt($('#p-art'), s.art, s.title);
     $('#p-title').textContent = s.title;
     $('#p-sub').textContent = s.artist || '';
-    $('#p-sync').hidden = !sync.lines.length;
+    const has = sync.lines.length > 0;
     const n = state?.nav, trk = !!(n && result.status !== 'album');
-    $('#p-trk').hidden = !trk;
-    if (trk) { $('#p-prev').disabled = n.i <= 0; $('#p-next').disabled = n.i >= n.tracks.length - 1; }
-    $('#p-go').hidden = result.status !== 'found' || sync.lines.length > 0;
+    $('#p-sync').hidden = !has; $('#p-bar').hidden = !has;
+    $('#p-ctl').hidden = !has && !trk;
+    $('#sy-play').hidden = !has;
+    $('#p-next').hidden = !trk;
+    $('#p-prev').disabled = !has && !(trk && n.i > 0);
+    $('#p-next').disabled = !trk || n.i >= n.tracks.length - 1;
+    $('#p-go').hidden = result.status !== 'found' || has;
+    syncLabel();
   }
   const goLyrics = () => { if (!$('#lyrics').hidden) $('#lyrics').scrollIntoView({ behavior: 'smooth', block: 'start' }); };
   $('#p-go').addEventListener('click', goLyrics);
@@ -1864,7 +1889,9 @@ ${body}
   }
 
   /* ---------- 싱크 가사: 직접 시작 버튼으로 노래와 같이 따라가기 ---------- */
-  const sync = { lines: [], playing: false, pos: 0, startAt: 0, cur: -1, timer: 0 };
+  const sync = { lines: [], playing: false, pos: 0, startAt: 0, cur: -1, timer: 0, adj: 0 };
+  // 곡 길이: Spotify가 알려 준 길이 → 없으면 마지막 가사 줄 + 여유
+  const syncDur = () => { try { if (spDriving() && sp.last.dur) return sp.last.dur; } catch { /* 준비 전 */ } return sync.lines.length ? sync.lines[sync.lines.length - 1].t + 8 : 0; };
   const normLine = (s) => fuzzyKey(s).replace(/\s+/g, '');
   function parseLRC(lrc) {
     const out = [];
@@ -1893,13 +1920,21 @@ ${body}
   const fmtTime = (s) => { s = Math.max(0, s); return `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`; };
   const syncPos = () => (sync.playing ? (performance.now() - sync.startAt) / 1000 : sync.pos);
   function syncLabel() {
-    $('#sy-play').textContent = sync.playing ? '❚❚' : '▶';
+    let drive = false; try { drive = spDriving(); } catch { /* Spotify 부분 준비 전 */ }
+    const pb = $('#sy-play');
+    pb.classList.toggle('on', sync.playing); pb.classList.toggle('sp', drive);
+    pb.setAttribute('aria-label', sync.playing ? '멈춤' : '재생');
+    pb.title = (drive ? 'Spotify ' : '') + (sync.playing ? '멈춤' : '재생') + ' (스페이스)';
+    const adj = drive ? sp.offset : sync.adj, v = $('#sy-off');
+    v.textContent = Math.abs(adj) < 0.05 ? '싱크' : `${adj > 0 ? '+' : '−'}${Math.abs(adj).toFixed(1)}초`;
+    v.classList.toggle('set', Math.abs(adj) >= 0.05);
     $('.study')?.classList.toggle('syncing', sync.playing || sync.pos > 0);
   }
   const SYNC_LEAD = 0.15;   // 줄이 바뀌는 걸 눈으로 보고 읽기 시작하는 데 걸리는 시간만큼 살짝 먼저 켬
   function tickSync(force) {
-    const p = syncPos();
-    $('#sy-time').textContent = fmtTime(p);
+    const p = syncPos(), dur = syncDur();
+    $('#sy-time').textContent = dur ? `${fmtTime(p)} / ${fmtTime(dur)}` : fmtTime(p);
+    $('#p-fill').style.width = dur ? `${Math.min(100, (p / dur) * 100)}%` : '0';
     let k = -1;
     for (let i = 0; i < sync.lines.length && sync.lines[i].t <= p + SYNC_LEAD; i++) k = i;
     const row = k >= 0 ? sync.lines[k].row : -1;
@@ -1927,7 +1962,7 @@ ${body}
   }
   function stopSync() {
     clearInterval(sync.timer);
-    Object.assign(sync, { lines: [], playing: false, pos: 0, cur: -1 });
+    Object.assign(sync, { lines: [], playing: false, pos: 0, cur: -1, adj: 0 });
     $('#p-sync').hidden = true;
     $('#sy-hint').textContent = '';
   }
@@ -1948,24 +1983,49 @@ ${body}
     syncLabel();
     spAfterSetup();
   }
-  const spCanPlayHere = () => !!(sp.tok && sp.follow && state?.nav && !spDriving() && !sync.playing);
-  $('#sy-play').addEventListener('click', () => (spDriving() ? spTogglePlay() : spCanPlayHere() ? spPlayTrack(state.nav, state.nav.i) : playSync(!sync.playing)));
-  $('#sy-reset').addEventListener('click', () => { if (spDriving()) { spNudge(-sp.offset); return; } playSync(false); setPos(0); });
-  document.querySelectorAll('.p-sync [data-adj]').forEach((b) => b.addEventListener('click', () => {
-    if (spDriving()) spNudge(Number(b.dataset.adj)); else setPos(syncPos() + Number(b.dataset.adj));
-  }));
+  const spCanPlayHere = () => !!(sp.tok && sp.follow && spCanCtl() && state?.nav && !spDriving() && !sync.playing);
+  // ▶/❚❚: Spotify를 따라가는 중이면 Spotify를, 아니면 사이트 안의 싱크 시계를 재생·멈춤
+  function togglePlay() {
+    if (spDriving()) { if (spCanCtl()) spTogglePlay(); else spNeedCtl(); return; }
+    if (spCanPlayHere()) { spPlayTrack(state.nav, state.nav.i); return; }
+    playSync(!sync.playing);
+  }
+  $('#sy-play').addEventListener('click', togglePlay);
+  // ⏮: 3초 넘게 들었으면 처음부터, 처음 부분이면 이전 곡 (음악 앱과 같은 방식)
+  $('#p-prev').addEventListener('click', () => {
+    const n = state?.nav, canPrev = n && result?.status !== 'album' && n.i > 0;
+    if (sync.lines.length && (syncPos() > 3 || !canPrev)) {
+      if (spDriving()) { if (spCanCtl()) spSeek(0); else spNeedCtl(); }
+      else setPos(0);
+      return;
+    }
+    if (canPrev) navStep(-1);
+  });
+  function nudge(d) {
+    if (spDriving()) { spNudge(d); syncLabel(); return; }
+    sync.adj += d; setPos(syncPos() + d);
+  }
+  document.querySelectorAll('.p-off [data-adj]').forEach((b) => b.addEventListener('click', () => nudge(Number(b.dataset.adj))));
+  $('#sy-off').addEventListener('click', () => nudge(-(spDriving() ? sp.offset : sync.adj)));
+  // 진행 막대를 누르면 그 위치로
+  $('#p-bar').addEventListener('click', (e) => {
+    const dur = syncDur(); if (!dur) return;
+    const r = e.currentTarget.getBoundingClientRect(), at = Math.max(0, Math.min(1, (e.clientX - r.left) / r.width)) * dur;
+    if (spDriving()) { if (spCanCtl()) spSeek(at); else spNeedCtl(); }
+    else setPos(at);
+  });
   // 싱크 중에 원문 줄을 누르면 그 줄 시간으로 맞춤 (드래그해서 복사할 때는 무시)
   $('#lyrics-out').addEventListener('click', (e) => {
     const o = e.target.closest('.orig');
     if (!o || !sync.lines.length || !(sync.playing || sync.pos > 0) || String(getSelection())) return;
     const i = Number(o.closest('.row').id.slice(4));
     const hit = sync.lines.find((l) => l.row === i);
-    if (hit && spDriving()) spNudge(hit.t - syncPos());
+    if (hit && spDriving()) { spNudge(hit.t - syncPos()); syncLabel(); }
     else if (hit) setPos(hit.t);
   });
   document.addEventListener('keydown', (e) => {
     if (e.key !== ' ' || !sync.lines.length ||e.target.closest('input, textarea, button, [contenteditable]')) return;
-    e.preventDefault(); if (spDriving()) spTogglePlay(); else if (spCanPlayHere()) spPlayTrack(state.nav, state.nav.i); else playSync(!sync.playing);
+    e.preventDefault(); togglePlay();
   });
 
   /* ---------- 발음: 일본어 가사 줄 아래에 한글 발음 (kuromoji로 읽기를 구해 한글로) ---------- */
@@ -2753,12 +2813,8 @@ ${body}
     spAlbums.set(album.id, sa);
     return sa;
   }
-  let spScopeAsked = false;
   async function spPlayTrack(nav, i) {
-    if (!(sp.tok.scope || '').includes('user-modify-playback-state')) {
-      if (!spScopeAsked && (spScopeAsked = true) && confirm('여기서 고른 곡을 Spotify에서 틀려면 Spotify를 한 번 다시 연결해야 해요. 지금 연결할까요?')) spConnect();
-      return;
-    }
+    if (!spCanCtl()) { spNeedCtl(); return; }
     const t = nav.tracks[i];
     try {
       const token = await spAccess();
@@ -2790,14 +2846,25 @@ ${body}
     const target = spNow() + sp.offset;
     if (sp.last.playing !== sync.playing) playSync(sp.last.playing);
     if (Math.abs(syncPos() - target) > 0.2) setPos(target);
-    $('#sy-hint').textContent = 'Spotify 재생 위치에 맞춰 가사가 따라가요. 아래 막대의 ▶/❚❚는 Spotify도 같이 멈추고, 어긋나면 ±0.5나 부르는 줄을 누르세요.';
+    $('#sy-hint').textContent = spCanCtl() ? 'Spotify에 맞춰 따라가요. 어긋나면 − / +나 부르는 줄을 누르세요.' : 'Spotify에 맞춰 따라가요. 재생·멈춤은 Spotify에서 해 주세요.';
+    syncLabel();
   }
   // 미니 플레이어의 ▶/❚❚로 Spotify도 재생·멈춤 (Premium 필요)
+  const spCanCtl = () => !!(sp.tok && (sp.tok.scope || '').includes('user-modify-playback-state'));
+  // 예전 연결(읽기 권한만)이라 사이트에서 Spotify를 조작할 수 없을 때: 창을 띄우지 않고 위쪽 알림으로 다시 연결 안내
+  function spNeedCtl() {
+    spNotice('사이트에서 Spotify를 조작하려면 한 번 다시 연결해야 해요', '다시 연결 ›', () => { spDisconnect(); spConnect(); });
+  }
+  async function spSeek(sec) {
+    try {
+      const token = await spAccess(); if (!token) return;
+      sp.cmdAt = performance.now();
+      const r = await fetch('https://api.spotify.com/v1/me/player/seek?position_ms=' + Math.round(sec * 1000), { method: 'PUT', headers: { Authorization: 'Bearer ' + token } });
+      if (r.ok) { sp.last = { ...sp.last, progress: sec, at: performance.now() }; spApply(); return; }
+      toast(r.status === 404 ? 'Spotify 앱을 열어 주세요' : r.status === 403 ? 'Spotify가 이 명령을 막았어요 (Premium 계정만 돼요)' : 'Spotify 위치를 옮기지 못했어요');
+    } catch { toast('네트워크 오류로 Spotify 위치를 옮기지 못했어요'); }
+  }
   async function spTogglePlay() {
-    if (!(sp.tok.scope || '').includes('user-modify-playback-state')) {
-      if (confirm('여기서 Spotify를 재생·멈춤하려면 Spotify를 한 번 다시 연결해야 해요. 지금 연결할까요?')) spConnect();
-      return;
-    }
     const want = !sp.last.playing;
     try {
       const token = await spAccess();
@@ -2853,10 +2920,14 @@ ${body}
      Spotify 개발 모드 앱은 대시보드에 등록한 계정(최대 5명)만 재생 정보를 받을 수 있어서, 등록 안 된 계정은 403이 옴 */
   function spUnregistered() {
     sp.last = null; sp.waitUntil = Date.now() + 20000;   // 20초마다 다시 확인 → 등록되면 저절로 풀림
-    if (!sp.unreg) { sp.unreg = true; $('#sp-notice').hidden = false; }
+    if (!sp.unreg) { sp.unreg = true; spNotice('이 Spotify 계정은 아직 등록 전이에요', '해결 방법 ›', spGuide); }
     spPaint();
   }
-  $('#sp-notice-go').addEventListener('click', () => { $('#sp-notice').hidden = true; spGuide(); });
+  function spNotice(text, link, go) {
+    $('#sp-notice-t').textContent = text; $('#sp-notice-u').textContent = link;
+    spNotice.go = go; $('#sp-notice').hidden = false;
+  }
+  $('#sp-notice-go').addEventListener('click', () => { $('#sp-notice').hidden = true; spNotice.go?.(); });
   $('#sp-notice-x').addEventListener('click', () => { $('#sp-notice').hidden = true; });
 
   const SP_MSG = '가사 찾기 Spotify 연동 등록 부탁해요!\n이름: \nSpotify 이메일: ';
